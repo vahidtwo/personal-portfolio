@@ -24,7 +24,7 @@ from sqlalchemy.orm import Session
 
 from app import debt_schedule as ds
 from app.formatting import TEHRAN, format_jalali_date, persian_digits
-from app.models import Debt, DueReminder
+from app.models import Debt, DueReminder, User
 
 logger = logging.getLogger(__name__)
 
@@ -115,7 +115,13 @@ def send_due_reminders(db: Session, *, now: datetime | None = None, push=None) -
     today = jdatetime.date.fromgregorian(date=local.date())
     sent_keys = {(r.debt_id, r.kind, r.due_date) for r in db.query(DueReminder).all()}
     count = 0
-    for debt, kind, due, days in pending(db.query(Debt).filter(Debt.deleted_at.is_(None)).all(), today, days_before()):
+    open_debts = (
+        db.query(Debt)
+        .join(User, User.id == Debt.user_id)
+        .filter(Debt.deleted_at.is_(None), User.close_requested_at.is_(None))
+        .all()
+    )
+    for debt, kind, due, days in pending(open_debts, today, days_before()):
         key = (debt.id, kind, due.strftime("%Y-%m-%d"))
         if key in sent_keys:
             continue

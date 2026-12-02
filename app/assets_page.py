@@ -15,7 +15,9 @@ from sqlalchemy.orm import Session
 
 from app.db import get_db
 from app.formatting import format_toman, format_when
-from app.portfolio import ASSET_META, build_portfolio, load_prices, unit_price_parts
+from app.custom_assets import is_stale, manual_meta, pending_undo
+from app.models import CUSTOM_GROUPS
+from app.portfolio import ASSET_META, CUSTOM_GROUP_LABEL_FA, OPTIONAL_PRICE_KEYS, build_portfolio, load_prices, unit_price_parts
 from app.security import get_authenticated_user, redirect_to_login
 from app.car_routes import ERR_EMPTY, ERR_FAILED, ERR_REJECTED, car_context
 from app.web import pop_flash, render
@@ -27,11 +29,11 @@ router = APIRouter()
 ASSET_GROUPS = (
     ("gold", "طلا و سکه", ("gold", "coin_emami", "coin_bahar", "coin_half", "coin_quarter", "coin_gram", "silver")),
     ("fx", "ارز و نقد", ("usd", "eur", "cash")),
-    ("crypto", "رمزارز", ("btc", "ada", "eth", "sol", "doge", "matic")),
+    ("crypto", "رمزارز", ("btc", "ada", "eth", "sol", "doge", "matic", "usdt")),
 )
 # Unit shown inside the quantity box (the dashboard keeps ASSET_META units).
 _UNIT_OVERRIDE = {"usd": "دلار", "eur": "یورو"}
-_LATIN_UNIT = frozenset({"btc", "ada", "eth", "sol", "doge", "matic"})
+_LATIN_UNIT = frozenset({"btc", "ada", "eth", "sol", "doge", "matic", "usdt"})
 
 
 def _plain(value: Decimal | None) -> str:
@@ -59,6 +61,8 @@ def assets_context(user, db: Session, form: dict[str, str], saved: dict[str, str
             field = meta["qty_attr"]
             row = by_key[key]
             value_text = form.get(field, "") or ""
+            if key in OPTIONAL_PRICE_KEYS and row.unit_price is None and not (saved.get(field) or "").strip():
+                continue  # offered only while a price feed carries it (or the user already holds some)
             manual = key == "cash"
             price = Decimal("1") if manual else row.unit_price
             subtotal += row.value_toman
@@ -92,7 +96,25 @@ def assets_context(user, db: Session, form: dict[str, str], saved: dict[str, str
             }
         )
     car = by_key["car"]
+    custom = [
+        {
+            "id": c.id,
+            "name": c.name,
+            "group_key": c.group_key,
+            "group_fa": c.group_fa,
+            "value_plain": _plain(c.value_toman),
+            "value_label": format_toman(c.value_toman),
+            "meta": manual_meta(c.updated_at),
+            "stale": is_stale(c.updated_at),
+        }
+        for c in view.custom_rows
+    ]
+    custom_total = view.custom_total
     return {
+        "custom_rows": custom,
+        "custom_total_plain": _plain(custom_total),
+        "custom_total_label": format_toman(custom_total),
+        "custom_groups": [(k, CUSTOM_GROUP_LABEL_FA[k]) for k in CUSTOM_GROUPS],
         "asset_groups": groups,
         "assets_total_plain": _plain(view.total_toman),
         "assets_total_label": format_toman(view.total_toman),
@@ -129,7 +151,10 @@ def render_assets(request: Request, db: Session, user, *, form: dict[str, str] |
         field_errors=field_errors or {},
         field_short=field_short or {},
         car_open=request.query_params.get("car"),
+        car_replace=request.query_params.get("replace") == "1",
         car_err={"rejected": ERR_REJECTED, "empty": ERR_EMPTY, "failed": ERR_FAILED}.get(request.query_params.get("err") or ""),
+        car_err_manual="ارزش امروز را درست وارد کنید." if request.query_params.get("err") == "value" else None,
+        **_custom_sheet(request, user),
         **assets_context(user, db, form, saved=saved, field_errors=field_errors or {}),
     )
 
@@ -141,3 +166,27 @@ async def assets_page(request: Request, db: Session = Depends(get_db)):
         return redirect_to_login(request)
     flash_message, flash_error = pop_flash(request)
     return render_assets(request, db, user, flash_message=flash_message, flash_error=flash_error)
+
+
+def _custom_sheet(request: Request, user) -> dict:
+    """No-JS state of the «دارایی دیگر» sheet (?custom=add&group=… / ?custom=edit&id=… / ?custom_zero=…)."""
+    q = request.query_params
+    mode = q.get("custom")
+    edit = None
+    if mode == "edit" or q.get("custom_zero"):
+        try:
+            wanted = int(q.get("id") or q.get("custom_zero") or 0)
+        except ValueError:
+            wanted = 0
+        edit = next((c for c in (user.custom_assets or []) if c.id == wanted), None)
+    group = q.get("group") if q.get("group") in CUSTOM_GROUPS else "deposit"
+    undo = pending_undo(user.id)
+    return {
+        "custom_open": "edit" if (mode == "edit" and edit) else ("add" if mode == "add" else None),
+        "custom_edit": {"id": edit.id, "name": edit.name, "group_key": edit.group_key} if edit else None,
+        "custom_zero": ({"id": edit.id, "name": edit.name,
+                         "value_label": format_toman(Decimal(edit.value_toman or 0))}
+                        if (q.get("custom_zero") and edit) else None),
+        "custom_group": edit.group_key if edit else group,
+        "custom_undo": {"name": undo["name"]} if undo else None,
+    }

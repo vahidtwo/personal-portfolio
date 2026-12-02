@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 
 from app.db import get_db
 from app.models import User, utcnow
-from app import rate_limit
+from app import account_close, rate_limit
 from app.formatting import persian_digits
 from app import security
 from app.security import (
@@ -170,6 +170,11 @@ async def login(
         )
     rate_limit.clear(user_key)
     rate_limit.clear(ip_key)
+    if account_close.is_closed(user):
+        if account_close.in_grace(user):
+            account_close.begin_restore(request, user.id)
+            return RedirectResponse("/auth/restore", status_code=303)
+        return render(request, "login.html", db, error=account_close.NOT_FOUND_OR_EXPIRED, form={"username": username})
     user.last_login_at = utcnow()
     db.commit()
     request.session["user_id"] = user.id

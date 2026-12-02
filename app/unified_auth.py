@@ -20,7 +20,7 @@ from fastapi import APIRouter, Depends, Form, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 from sqlalchemy.orm import Session
 
-from app import rate_limit, security
+from app import account_close, rate_limit, security
 from app.db import get_db
 from app.formatting import persian_digits
 from app.models import User, utcnow
@@ -161,6 +161,12 @@ async def auth_continue(
                          password_invalid=True, focus="password")
         rate_limit.clear(user_key)
         rate_limit.clear(ip_key)
+        if account_close.is_closed(user):
+            if account_close.in_grace(user):
+                account_close.begin_restore(request, user.id)
+                return RedirectResponse("/auth/restore", status_code=303)
+            return _page(request, db, username=username, error=account_close.NOT_FOUND_OR_EXPIRED,
+                         password_invalid=False, focus="username")
         user.last_login_at = utcnow()
         db.commit()
         request.session["user_id"] = user.id

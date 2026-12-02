@@ -95,20 +95,35 @@ async def api_assets(request: Request, db: Session = Depends(get_db)):
             "subtotal_label": group["subtotal_label"],
             "rows": rows,
         })
+    from app.car_routes import car_api
+
     car_value = Decimal(user.car_toman or 0)
+    car_shown = bool(user.sanjeh_token) or ctx["car_state"] == "manual"
+    custom = [{
+        "id": c["id"], "key": f"custom:{c['id']}", "name": c["name"], "group_key": c["group_key"],
+        "group_fa": c["group_fa"], "value": c["value_plain"] or "0", "value_label": c["value_label"],
+        "meta": c["meta"], "stale": c["stale"], "manual": True,
+    } for c in ctx["custom_rows"]]
     return _json({
         "total": ctx["assets_total_plain"] or "0",
         "total_label": ctx["assets_total_label"],
         "groups": groups,
+        "custom": custom,
+        "custom_total": ctx["custom_total_plain"] or "0",
+        "custom_total_label": ctx["custom_total_label"],
+        "custom_groups": [{"key": k, "label": label} for k, label in ctx["custom_groups"]],
         "car": {
             "state": ctx["car_state"],
-            "value": _plain(car_value) if user.sanjeh_token else None,
+            "value": _plain(car_value) if car_shown else None,
             "value_label": ctx["car_value_label"],
             "count_label": ctx["car_count_label"],
             "ago": ctx["car_ago"],
+            "meta": ctx["car_manual_meta"],
+            "stale": ctx["car_stale"],
+            **{k: v for k, v in car_api(user).items() if k in ("source", "count", "updated_at")},
         },
         "missing": ctx["missing_names"],
-        "empty": not any(g["count"] for g in groups) and not user.sanjeh_token,
+        "empty": not any(g["count"] for g in groups) and not car_shown and not custom,
     })
 
 

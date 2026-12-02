@@ -14,7 +14,7 @@ from fastapi import APIRouter, Depends, Request
 from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 
-from app import rate_limit, security
+from app import account_close, rate_limit, security
 from app import dashboard as dash
 from app import unified_auth as ua
 from app.chande import CHANDE_SYMBOLS
@@ -119,6 +119,13 @@ async def api_continue(request: Request, db: Session = Depends(get_db)):
                            sub=ua.GENERIC_HELP)
         rate_limit.clear(user_key)
         rate_limit.clear(ip_key)
+        if account_close.is_closed(user):
+            if account_close.in_grace(user):
+                account_close.begin_restore(request, user.id)
+                return _result("closed", username=user.username, status_code=403,
+                               message="حساب در صف حذف است",
+                               sub=f"{account_close.days_left_fa(user)} روز تا حذف همیشگی باقی مانده است.")
+            return _result("wrong", username=username, focus="username", message=account_close.NOT_FOUND_OR_EXPIRED)
         user.last_login_at = utcnow()
         db.commit()
         request.session["user_id"] = user.id

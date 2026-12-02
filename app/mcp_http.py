@@ -49,7 +49,7 @@ def _user_from_bearer(db: Session, request: Request) -> User | None:
     if scheme.lower() != "bearer" or not raw.strip():
         return None
     digest = hash_mcp_token(raw.strip())
-    return db.query(User).filter(User.mcp_token_hash == digest).one_or_none()
+    return db.query(User).filter(User.mcp_token_hash == digest, User.close_requested_at.is_(None)).one_or_none()
 
 
 def _tool_result(payload: Any, *, error: bool = False) -> dict:

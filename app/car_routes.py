@@ -40,6 +40,9 @@ ERR_TOO_SOON = "قیمت همین چند دقیقه پیش گرفته شد. کم
 TOAST_DISCONNECTED = "اتصال سنجه قطع شد."
 FLASH_CONNECTED = "به سنجه وصل شد."
 FLASH_UNDONE = "اتصال سنجه برگردانده شد."
+ERR_MANUAL_ASK = "ارزش سنجه جای عدد دستی بنشیند؟"
+FLASH_MANUAL_SAVED = "ارزش خودرو ذخیره شد."
+FLASH_MANUAL_REMOVED = "خودرو از دارایی‌ها برداشته شد."
 
 
 def _ago(dt) -> str | None:  # None -> template shows «نامشخص»
@@ -56,6 +59,8 @@ def _ago(dt) -> str | None:  # None -> template shows «نامشخص»
 
 
 def car_state(user: User) -> str:
+    if (user.car_source or "none") == "manual":
+        return "manual"
     if not user.sanjeh_token:
         return "none"
     if user.sanjeh_status == "rejected":
@@ -74,15 +79,29 @@ def undo_available(user_id: int) -> bool:
 
 
 def car_context(user: User) -> dict:
+    from app.custom_assets import is_stale, manual_meta
+
     value = Decimal(user.car_toman or 0)
     count = int(user.car_count or 0)
+    state = car_state(user)
+    shown = state == "manual" or bool(user.sanjeh_token)
     return {
-        "car_state": car_state(user),
-        "car_value_label": format_toman(value) if user.sanjeh_token else None,
-        "car_count_label": format_number(count, 0) if user.sanjeh_token else None,
+        "car_state": state,
+        "car_value_label": format_toman(value) if shown else None,
+        "car_value_plain": _plain(value) if state == "manual" else None,
+        "car_count_label": format_number(max(count, 1) if state == "manual" else count, 0) if shown else None,
+        "car_manual_meta": manual_meta(user.car_fetched_at) if state == "manual" else None,
+        "car_stale": state == "manual" and is_stale(user.car_fetched_at),
         "car_ago": _ago(user.car_fetched_at),
         "car_undo": undo_available(user.id),
     }
+
+
+def _plain(value: Decimal) -> str:
+    text = format(Decimal(value), "f")
+    if "." in text:
+        text = text.rstrip("0").rstrip(".")
+    return text or "0"
 
 
 def _wants_json(request: Request) -> bool:
@@ -114,11 +133,15 @@ def _fail(request: Request, user: User, error: str, message: str, *, status: int
 
 
 @router.post("/assets/car/connect")
-async def car_connect(request: Request, csrf: str = Form(""), token: str = Form(""), db: Session = Depends(get_db)):
+async def car_connect(request: Request, csrf: str = Form(""), token: str = Form(""),
+                      replace_manual: str = Form(""), db: Session = Depends(get_db)):
     user = get_authenticated_user(request, db)
     if user is None:
         return redirect_to_login(request)
     require_csrf(request, csrf)
+    if (user.car_source or "none") == "manual" and replace_manual != "1":
+        # «ارزش سنجه جای عدد دستی بنشیند؟» must be answered «بله» first; the manual value is untouched
+        return _fail(request, user, "manual", ERR_MANUAL_ASK, status=409, sheet="ask")
     token = token.strip()
     sheet = "replace" if user.sanjeh_token else "connect"
     if not token or len(token) > 128:
@@ -133,6 +156,7 @@ async def car_connect(request: Request, csrf: str = Form(""), token: str = Form(
         logger.exception("Sanjeh connect check failed for user %s", user.id)
         return _fail(request, user, "failed", ERR_FAILED, status=502, sheet=sheet)
     user.sanjeh_token = token
+    user.car_source = "sanjeh"
     user.car_toman = portfolio.total_toman
     user.car_count = portfolio.car_count
     user.car_fetched_at = utcnow()
@@ -179,11 +203,15 @@ async def car_disconnect(request: Request, csrf: str = Form(""), db: Session = D
     if user is None:
         return redirect_to_login(request)
     require_csrf(request, csrf)
+    if (user.car_source or "none") == "manual":
+        return _ok(request, user)  # a manual value is removed from its own sheet, never by a Sanjeh disconnect
     if user.sanjeh_token:
         _pending_undo[user.id] = (time.monotonic() + UNDO_WINDOW_S, {
             "sanjeh_token": user.sanjeh_token, "car_toman": user.car_toman, "car_count": user.car_count,
             "car_fetched_at": user.car_fetched_at, "sanjeh_status": user.sanjeh_status,
+            "car_source": user.car_source,
         })
+    user.car_source = "none"
     user.sanjeh_token = None
     user.car_toman = Decimal("0")
     user.car_count = 0
@@ -202,9 +230,94 @@ async def car_undo(request: Request, csrf: str = Form(""), db: Session = Depends
         return redirect_to_login(request)
     require_csrf(request, csrf)
     item = _pending_undo.pop(user.id, None)
-    if not item or item[0] <= time.monotonic() or user.sanjeh_token:
+    if not item or item[0] <= time.monotonic() or user.sanjeh_token or (user.car_source or "none") == "manual":
         return _fail(request, user, "expired", "دیگر نمی‌شود برگرداند؛ دوباره وصل شوید.", status=410)
     for key, val in item[1].items():
         setattr(user, key, val)
     db.commit()
     return _ok(request, user, FLASH_UNDONE)
+
+
+# ---- manual car value («ارزش را خودم وارد می‌کنم») -----------------------------------------------------
+
+def set_manual_car(user: User, value: Decimal, count: int = 1) -> None:
+    """Manual value: one field in the UI (count is always 1 from the client). Zero removes the car."""
+    if value == 0:
+        user.car_source = "none"
+        user.car_toman = Decimal("0")
+        user.car_count = 0
+        user.car_fetched_at = None
+        return
+    user.car_source = "manual"
+    user.car_toman = value
+    user.car_count = max(int(count or 1), 1)
+    user.car_fetched_at = utcnow()  # «به‌روزشده …» for both sources
+    _pending_undo.pop(user.id, None)
+
+
+@router.post("/assets/car/manual")
+async def car_manual(request: Request, csrf: str = Form(""), value_toman: str = Form(""),
+                     confirm_delete: str = Form(""), db: Session = Depends(get_db)):
+    from app.custom_assets import _snapshot, clean_value
+
+    user = get_authenticated_user(request, db)
+    if user is None:
+        return redirect_to_login(request)
+    require_csrf(request, csrf)
+    if user.sanjeh_token and (user.car_source or "none") != "manual":
+        return _fail(request, user, "connected", "اول اتصال سنجه را قطع کنید.", status=409)
+    value, err = clean_value(value_toman)
+    if err:
+        return _fail(request, user, "value", err, status=422, sheet="manual")
+    if value == 0 and confirm_delete != "1":
+        if (user.car_source or "none") != "manual":
+            return _fail(request, user, "value", "ارزش امروز را وارد کنید.", status=422, sheet="manual")
+        if _wants_json(request):
+            return JSONResponse({"ok": False, "error": "zero", "state": car_state(user)}, status_code=409)
+        return RedirectResponse("/assets?car=zero#car-zero", status_code=303)
+    set_manual_car(user, value)
+    db.commit()
+    _snapshot(db, user)
+    return _ok(request, user, FLASH_MANUAL_SAVED if value else FLASH_MANUAL_REMOVED)
+
+
+@router.post("/api/car/manual")
+async def api_car_manual(request: Request, db: Session = Depends(get_db)):
+    """Native: {value_toman, count}. count is accepted for the API shape; the UI always sends 1."""
+    from app.custom_assets import _api, _api_user, _snapshot, clean_value
+
+    user, err, body = await _api_user(request, db)
+    if err:
+        return err
+    if user.sanjeh_token and (user.car_source or "none") != "manual":
+        return _api({"ok": False, "error": "connected"}, 409)
+    value, verr = clean_value(body.get("value_toman"))
+    if verr:
+        return _api({"ok": False, "fields": {"value_toman": verr}}, 422)
+    try:
+        count = int(body["count"]) if body.get("count") not in (None, "") else 1
+    except (TypeError, ValueError):
+        return _api({"ok": False, "fields": {"count": "تعداد نامعتبر است."}}, 422)
+    if count < 1 or count > 99:
+        return _api({"ok": False, "fields": {"count": "تعداد نامعتبر است."}}, 422)
+    set_manual_car(user, value, count)
+    db.commit()
+    _snapshot(db, user)
+    return _api({"ok": True, "car": car_api(user)})
+
+
+def car_api(user: User) -> dict:
+    source = user.car_source or "none"
+    shown = source == "manual" or bool(user.sanjeh_token)
+    at = user.car_fetched_at
+    if at is not None and at.tzinfo is None:
+        from datetime import timezone
+
+        at = at.replace(tzinfo=timezone.utc)
+    return {
+        "source": source,
+        "state": car_state(user),
+        "value": _plain(Decimal(user.car_toman or 0)) if shown else None,
+        "count": int(user.car_count or 0) if shown else 0,
+        "updated_at": at.isoformat() if at else None,
+    }

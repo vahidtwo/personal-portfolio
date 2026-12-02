@@ -94,7 +94,7 @@ def test_bonbast_and_chande_down_falls_back_to_tgju(client):
 
     _seed_stored()
     by_key, _ = _run({**BONBAST_DOWN, "chande.net": _resp(403), "tgju.org": _resp(200, _tgju_payload())})
-    assert set(by_key) == set(CHANDE_SYMBOLS)
+    assert set(by_key) == set(CHANDE_SYMBOLS) - {"usdt"}  # optional: no feed in these fixtures has it
     assert by_key["usd"].price_toman == Decimal("304700")
     assert by_key["eur"].price_toman == Decimal("321870")
     assert by_key["gold"].price_toman == Decimal("26719800")
@@ -135,7 +135,7 @@ def test_bonbast_first_then_chande_fills_the_rest(client):
         "chande.net": _resp(200, chande),
     })
     assert posted["param"] == "abc,tOfmd,2026-11-29-09-07-54"
-    assert set(by_key) == set(CHANDE_SYMBOLS)
+    assert set(by_key) == set(CHANDE_SYMBOLS) - {"usdt"}  # optional: no feed in these fixtures has it
     assert by_key["usd"].price_toman == Decimal("304000")
     assert by_key["eur"].price_toman == Decimal("321000")
     assert by_key["coin_half"].price_toman == Decimal("144000000")

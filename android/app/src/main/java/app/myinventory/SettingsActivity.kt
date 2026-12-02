@@ -11,6 +11,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -55,7 +57,6 @@ import app.myinventory.settings.WriteResult
 import app.myinventory.ui.components.AlertBox
 import app.myinventory.ui.components.AlertKind
 import app.myinventory.ui.components.AmountField
-import app.myinventory.ui.components.AmountText
 import app.myinventory.ui.components.AppCard
 import app.myinventory.ui.components.ButtonPair
 import app.myinventory.ui.components.AppIcons
@@ -364,6 +365,7 @@ class SettingsActivity : AppCompatActivity() {
 
     // ---------- salary ----------
 
+    @OptIn(ExperimentalLayoutApi::class)
     @Composable
     private fun SalaryPage(onBack: () -> Unit) {
         // Plain remember only: never saved state, never preferences, never the home cache. The list and the
@@ -439,21 +441,44 @@ class SettingsActivity : AppCompatActivity() {
                             }, m, busy = saveBusy)
                         }
                     } else {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f)) {
-                                Text("حقوق فعلی", style = MaterialTheme.typography.bodySmall, color = DaraiitoTheme.extended.textMuted)
-                                Row(Modifier.semantics(mergeDescendants = true) {
-                                    if (shown == null) contentDescription = "حقوق فعلی پنهان"
-                                }) {
-                                    AmountText(shown?.first ?: MASK, DaraiitoTheme.amount.large,
-                                        Modifier.weight(1f, fill = false).alignByBaseline(),
-                                        maxSize = 24.sp, minSize = 15.sp, color = MaterialTheme.colorScheme.onSurface)
-                                    Spacer(Modifier.width(6.dp))
-                                    Text(shown?.second ?: "تومان", style = MaterialTheme.typography.bodyMedium,
-                                        color = DaraiitoTheme.extended.textMuted, modifier = Modifier.alignByBaseline())
-                                }
+                        Column(Modifier.fillMaxWidth()) {
+                            Text("حقوق فعلی", style = MaterialTheme.typography.bodySmall, color = DaraiitoTheme.extended.textMuted)
+                            Spacer(Modifier.height(4.dp))
+                            FlowRow(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .semantics(mergeDescendants = true) {
+                                        if (shown == null) contentDescription = "حقوق فعلی پنهان"
+                                    },
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
+                            ) {
+                                // Full-width line for the amount and unit; wrap rather than shrink or clip.
+                                Text(
+                                    shown?.first ?: MASK,
+                                    style = DaraiitoTheme.amount.large.copy(
+                                        fontSize = 24.sp,
+                                        textDirection = TextDirection.Ltr,
+                                    ),
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    softWrap = true,
+                                )
+                                Text(
+                                    shown?.second ?: "تومان",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = DaraiitoTheme.extended.textMuted,
+                                )
                             }
-                            Spacer(Modifier.width(12.dp))
+                            if (shown != null) {
+                                Spacer(Modifier.height(8.dp))
+                                Text("با ترک این صفحه دوباره پنهان می‌شود.", style = MaterialTheme.typography.bodySmall,
+                                    color = DaraiitoTheme.extended.textMuted)
+                            }
+                            if (revealFailed) {
+                                Spacer(Modifier.height(10.dp))
+                                AlertBox(AlertKind.Error, "نمایش نشد. اتصال را بررسی کنید و دوباره بزنید.")
+                            }
+                            Spacer(Modifier.height(12.dp))
                             SecondaryButton(
                                 when { revealBusy -> "در حال دریافت…"; shown != null -> "پنهان کردن"; else -> "نمایش" },
                                 { if (shown != null) shown = null else reveal() },
@@ -461,15 +486,6 @@ class SettingsActivity : AppCompatActivity() {
                                 icon = if (shown != null) AppIcons.EyeOff else AppIcons.Eye, busy = revealBusy,
                                 busyLabel = revealBusy, accent = shown != null,
                             )
-                        }
-                        if (shown != null) {
-                            Spacer(Modifier.height(8.dp))
-                            Text("با ترک این صفحه دوباره پنهان می‌شود.", style = MaterialTheme.typography.bodySmall,
-                                color = DaraiitoTheme.extended.textMuted)
-                        }
-                        if (revealFailed) {
-                            Spacer(Modifier.height(10.dp))
-                            AlertBox(AlertKind.Error, "نمایش نشد. اتصال را بررسی کنید و دوباره بزنید.")
                         }
                         Spacer(Modifier.height(16.dp))
                         SecondaryButton("تغییر", { editing = true; saved = null; shown = null }, Modifier.fillMaxWidth(), icon = AppIcons.Edit)

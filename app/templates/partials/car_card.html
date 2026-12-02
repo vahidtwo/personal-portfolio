@@ -1,18 +1,33 @@
-{#- Car (Sanjeh) card v2. States: none | connected | fetchfail | rejected. No inputs here: it sits inside the
+{#- Car (Sanjeh) card v2. States: none | manual | connected | fetchfail | rejected. No inputs here: it sits inside the
     holdings form, so its buttons post the standalone forms in car_forms.html through form="…". -#}
 <div class="car-v2" data-car-card data-car-state="{{ car_state }}">
 {% if car_state == "none" %}
   <div class="row">
     <span class="logo" aria-hidden="true"><img src="/static/logos/car.svg" alt="" width="24" height="24"></span>
     <div>
-      <div class="ttl">ارزش خودرو را از سنجه بگیرید</div>
-      <p class="why">قیمت روز خودروهایتان هر روز خودکار به دارایی‌ها اضافه می‌شود.</p>
+      <div class="ttl">ارزش خودرو</div>
+      <p class="why">از سنجه خودکار بگیرید یا ارزش تخمینی را خودتان وارد کنید.</p>
     </div>
   </div>
-  <div class="acts">
+  <div class="acts p6-choice">
     <a class="btn btn-primary" href="/assets?car=connect#car-sheet" data-car-open="connect">اتصال به سنجه</a>
+    <a class="btn btn-ghost" href="/assets?car=manual#car-manual" data-car-open="manual">ارزش را خودم وارد می‌کنم</a>
   </div>
   <a class="car-help" href="https://sanjeh.app/" target="_blank" rel="noopener noreferrer">باز کردن sanjeh.app ↗</a>
+{% elif car_state == "manual" %}
+  <div class="row has-val">
+    <span class="logo" aria-hidden="true"><img src="/static/logos/car.svg" alt="" width="24" height="24"></span>
+    <div>
+      <div class="ttl">خودرو <span class="p6-manual">دستی</span></div>
+      <div class="sub" data-car-sub>{{ car_manual_meta }}</div>
+    </div>
+    <div class="val"><bdi class="num" data-mask="portfolio"{{ amt_attrs(("data-value", "car-manual-plain", car_value_plain)) }}>{{ amt("car-value", car_value_label) }}</bdi><small>تومان، <span class="mask-sm" data-mask="portfolio">{{ amt("car-count", car_count_label) }}</span> خودرو</small></div>
+  </div>
+  {% if car_stale %}<p class="p6-stale car-stale">این ارزش ۳ ماه است به‌روز نشده.</p>{% endif %}
+  <div class="acts">
+    <a class="btn btn-ghost" href="/assets?car=manual#car-manual" data-car-open="manual">ویرایش ارزش</a>
+    <a class="btn btn-ghost" href="/assets?car=ask#car-ask" data-car-open="ask">اتصال به سنجه</a>
+  </div>
 {% else %}
   <div class="row has-val">
     <span class="logo" aria-hidden="true"><img src="/static/logos/car.svg" alt="" width="24" height="24"></span>

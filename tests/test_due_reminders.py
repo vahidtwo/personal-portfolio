@@ -253,9 +253,9 @@ def test_migration_chain_0004_0005_0006_up_and_down(tmp_path):
     assert version() == "0005_sanjeh_token_encrypt" and _tokens(db)[1].startswith("enc1:")
     assert "due_reminders" not in tables()
     ok("upgrade", "head")
-    assert version() == "0017_close_requested_at"
+    assert version() == "0018_custom_assets"
     ok("stamp", "0005_sanjeh_token_encrypt")
-    ok("upgrade", "0017_close_requested_at")  # table already there: no-op
+    ok("upgrade", "0018_custom_assets")  # table already there: no-op
     after = _dump(db)
     assert after.pop("due_reminders") == (["id", "user_id", "debt_id", "kind", "due_date", "sent_at"], [])
     ok("downgrade", "0005_sanjeh_token_encrypt")
@@ -273,7 +273,7 @@ def test_single_alembic_head():
 
     cfg = Config()
     cfg.set_main_option("script_location", str(Path(__file__).resolve().parent.parent / "app" / "migrations"))
-    assert ScriptDirectory.from_config(cfg).get_heads() == ["0017_close_requested_at"]
+    assert ScriptDirectory.from_config(cfg).get_heads() == ["0018_custom_assets"]
 
 
 def _hourly(monkeypatch, **kw):

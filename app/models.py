@@ -46,6 +46,10 @@ class User(Base):
     sanjeh_status: Mapped[str | None] = mapped_column(String(16), nullable=True)
     mcp_token_hash: Mapped[str | None] = mapped_column(String(64), nullable=True, unique=True)
     car_fetched_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # 'none' | 'manual' | 'sanjeh'. A manual value is typed by the user and never touched by the Sanjeh job.
+    car_source: Mapped[str] = mapped_column(String(16), default="none", server_default="none")
+    # Reserved for the buy-price feature; unused for now.
+    car_buy_total_toman: Mapped[Decimal | None] = mapped_column(Numeric(20, 2), nullable=True)
     last_login_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     # NULL = active. Set = the user closed the account; it is purged after the grace period.
     close_requested_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
@@ -56,6 +60,9 @@ class User(Base):
     monthly_expenses: Mapped[list["MonthlyExpense"]] = relationship(back_populates="user")
     daily_spends: Mapped[list["DailySpend"]] = relationship(back_populates="user")
     push_tokens: Mapped[list["PushDeviceToken"]] = relationship(back_populates="user")
+    custom_assets: Mapped[list["CustomAsset"]] = relationship(
+        back_populates="user", order_by="CustomAsset.id", cascade="all, delete-orphan"
+    )
     holdings: Mapped[dict[str, "Holding"]] = relationship(
         back_populates="user",
         collection_class=attribute_keyed_dict("asset_key"),
@@ -78,11 +85,14 @@ class User(Base):
         else:
             row.quantity = qty
         # Transition: keep the legacy column in sync so a rollback still shows current values.
-        setattr(self, f"_legacy_{key}", int(qty) if key in INT_HOLDING_KEYS else qty)
+        # Keys added after the holdings table (e.g. usdt) have no legacy column.
+        if key not in HOLDINGS_ONLY_KEYS:
+            setattr(self, f"_legacy_{key}", int(qty) if key in INT_HOLDING_KEYS else qty)
 
 
-HOLDING_KEYS: tuple[str, ...] = ('gold_grams', 'coin_emami', 'coin_bahar', 'coin_half', 'coin_quarter', 'coin_gram', 'silver_grams', 'btc', 'ada', 'eth', 'sol', 'doge', 'matic', 'usd', 'eur', 'cash_toman', 'car_count')
+HOLDING_KEYS: tuple[str, ...] = ('gold_grams', 'coin_emami', 'coin_bahar', 'coin_half', 'coin_quarter', 'coin_gram', 'silver_grams', 'btc', 'ada', 'eth', 'sol', 'doge', 'matic', 'usd', 'eur', 'usdt', 'cash_toman', 'car_count')
 INT_HOLDING_KEYS = frozenset({"car_count"})
+HOLDINGS_ONLY_KEYS = frozenset({"usdt"})
 
 
 def _holding_property(key: str) -> property:
@@ -104,6 +114,28 @@ class Holding(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
 
     user: Mapped["User"] = relationship(back_populates="holdings")
+
+
+CUSTOM_GROUPS: tuple[str, ...] = ("deposit", "property", "equity", "other")
+CUSTOM_NAME_MAX = 40
+
+
+class CustomAsset(Base):
+    """A named asset with a toman value the user types (deposit, property, fund, other). Never auto-priced."""
+
+    __tablename__ = "custom_assets"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    name: Mapped[str] = mapped_column(String(CUSTOM_NAME_MAX))
+    group_key: Mapped[str] = mapped_column(String(16))
+    value_toman: Mapped[Decimal] = mapped_column(Numeric(20, 2))
+    # Reserved for the buy-price feature; unused for now.
+    buy_total_toman: Mapped[Decimal | None] = mapped_column(Numeric(20, 2), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+    user: Mapped["User"] = relationship(back_populates="custom_assets")
 
 
 class PushDeviceToken(Base):

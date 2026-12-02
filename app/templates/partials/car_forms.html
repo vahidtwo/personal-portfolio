@@ -13,6 +13,7 @@
     <a href="https://sanjeh.app/" target="_blank" rel="noopener noreferrer">باز کردن sanjeh.app ↗</a>
     <form method="post" action="/assets/car/connect" data-car-form data-car-connect novalidate>
       <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="hidden" name="replace_manual" value="{{ '1' if car_replace else '' }}" data-car-replace>
       <label class="car-field"><span>توکن API سنجه</span>
         <input type="password" name="token" id="car-token" dir="ltr" autocomplete="off" spellcheck="false" placeholder="3f9a…" maxlength="128"
                aria-describedby="car-token-hint car-token-err"{% if car_err %} aria-invalid="true"{% endif %}>
@@ -41,4 +42,45 @@
 <div class="car-toast" role="status" data-car-toast {% if not car_undo %}hidden{% endif %}>
   <span>اتصال سنجه قطع شد.</span>
   <form method="post" action="/assets/car/undo" data-car-form><input type="hidden" name="csrf" value="{{ csrf }}"><button type="submit">برگرداندن</button></form>
+</div>
+{#- Manual car value: one field, count is always 1. Opened with ?car=manual (no JS) or data-car-open="manual". -#}
+<div class="car-scrim" id="car-manual" data-car-manual {% if car_open != "manual" %}hidden{% endif %}>
+  <div class="car-sheet" role="dialog" aria-modal="true" aria-labelledby="car-manual-title">
+    <h2 id="car-manual-title">ارزش خودرو (دستی)</h2>
+    <form method="post" action="/assets/car/manual" data-car-form data-car-manual-form novalidate>
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <label class="car-field" for="car-manual-value"><span>ارزش امروز (تومان)</span></label>
+      <div class="p6-inp"><input name="value_toman" id="car-manual-value" inputmode="numeric" dir="ltr" placeholder="۰"
+             data-thousands data-max-decimals="0" aria-describedby="car-manual-err car-manual-hint"{% if car_open == "manual" and car_err_manual %} aria-invalid="true"{% endif %}><span class="u">تومان</span></div>
+      <p class="car-err" id="car-manual-err" data-car-err {% if not (car_open == "manual" and car_err_manual) %}hidden{% endif %}>{{ car_err_manual or "" }}</p>
+      <p class="car-hint" id="car-manual-hint">این عدد خودکار به‌روز نمی‌شود. هر وقت خواستید ویرایشش کنید.</p>
+      <div class="acts">
+        <a class="btn btn-ghost" href="/assets#group-car" data-car-close>انصراف</a>
+        <button type="submit" class="btn btn-primary" data-busy="در حال ذخیره…">ذخیره</button>
+      </div>
+    </form>
+  </div>
+</div>
+<div class="car-scrim" id="car-ask" data-car-ask {% if car_open != "ask" %}hidden{% endif %}>
+  <div class="car-sheet p6-ask" role="alertdialog" aria-modal="true" aria-labelledby="car-ask-title" aria-describedby="car-ask-body">
+    <h2 id="car-ask-title">ارزش سنجه جای عدد دستی بنشیند؟</h2>
+    <p id="car-ask-body">الان ارزش خودروی شما دستی روی <bdi class="num mask-sm" data-mask="portfolio">{{ amt("car-value-ask", car_value_label or "۰") }}</bdi> تومان ثبت شده است. با اتصال به سنجه، قیمت روز خودکار جایگزین می‌شود.</p>
+    <div class="acts">
+      <a class="btn btn-ghost" href="/assets#group-car" data-car-close>نه، دستی بماند</a>
+      <a class="btn btn-primary" href="/assets?car=connect&amp;replace=1#car-sheet" data-car-open="connect" data-car-replace-yes>بله</a>
+    </div>
+  </div>
+</div>
+<div class="car-scrim" id="car-zero" data-car-zero {% if car_open != "zero" %}hidden{% endif %}>
+  <div class="car-sheet" role="alertdialog" aria-modal="true" aria-labelledby="car-zero-title" aria-describedby="car-zero-body">
+    <h2 id="car-zero-title">حذف این دارایی؟</h2>
+    <p id="car-zero-body">خودرو (<bdi class="num mask-sm" data-mask="portfolio">{{ amt("car-value-zero", car_value_label or "۰") }}</bdi> تومان) از فهرست و جمع دارایی‌ها برداشته می‌شود.</p>
+    <form method="post" action="/assets/car/manual" data-car-form class="acts">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="hidden" name="value_toman" value="0">
+      <input type="hidden" name="confirm_delete" value="1">
+      <a class="btn btn-ghost" href="/assets#group-car" data-car-close>انصراف</a>
+      <button type="submit" class="btn btn-danger" data-busy="در حال حذف…">حذف</button>
+    </form>
+  </div>
 </div>

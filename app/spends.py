@@ -704,12 +704,11 @@ async def profile_delete_spend(
             return JSONResponse({"ok": False, "error": "not_found"}, status_code=404, headers=_NO_STORE)
         from app.errors import html_error_response
         return html_error_response(request, 404)
-    else:
-        item.deleted_at = utcnow()
-        db.commit()
-        if wants_json:
-            return JSONResponse({"ok": True, "id": item.id}, headers=_NO_STORE)
-        flash(request, "خرج روزانه حذف شد.")
+    item.deleted_at = utcnow()
+    db.commit()
+    if wants_json:
+        return JSONResponse({"ok": True, "id": item.id}, headers=_NO_STORE)
+    flash(request, "خرج روزانه حذف شد.")
     target = f"/dashboard?tab=daily&jy={jy}&jm={jm}"
     if page.isdigit() and int(page) > 1:
         target += f"&page={int(page)}"

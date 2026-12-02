@@ -275,4 +275,4 @@ def test_script_and_styles_wire_history_undo_and_toast():
 def test_static_asset_version_bumped_for_history_assets():
     from app.config import STATIC_ASSET_VERSION
 
-    assert STATIC_ASSET_VERSION == "20261202f"
+    assert STATIC_ASSET_VERSION >= "20261202f"

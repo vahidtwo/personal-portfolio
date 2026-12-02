@@ -16,7 +16,7 @@ import jdatetime
 from sqlalchemy.orm import Session
 
 from app.formatting import TEHRAN
-from app.models import DailySpend, Debt, DebtPayment, MonthlyExpense, SpendCategory, SpendMerchantCategory, User
+from app.models import CustomAsset, DailySpend, Debt, DebtPayment, MonthlyExpense, SpendCategory, SpendMerchantCategory, User
 from app.spends import sms_spend_parts
 
 BOM = "\ufeff"
@@ -38,6 +38,7 @@ HOLDING_LABELS = {
     "matic": ("پالیگان", "واحد"),
     "usd": ("دلار آمریکا", "دلار"),
     "eur": ("یورو", "یورو"),
+    "usdt": ("تتر", "تتر"),
     "cash_toman": ("نقد", "تومان"),
     "car_count": ("خودرو", "عدد"),
 }
@@ -114,8 +115,18 @@ def build_files(db: Session, user: User, *, include_salary: bool = False) -> dic
         label, unit = HOLDING_LABELS.get(h.asset_key, (h.asset_key, ""))
         holding_rows.append([label, _num(h.quantity), unit])
     if Decimal(user.car_toman or 0) > 0:
-        holding_rows.append(["ارزش خودرو", _num(user.car_toman), "تومان"])
+        label = "ارزش خودرو (دستی)" if (user.car_source or "none") == "manual" else "ارزش خودرو"
+        holding_rows.append([label, _num(user.car_toman), "تومان"])
     files["holdings.csv"] = _csv(["دارایی", "مقدار", "واحد"], holding_rows)
+
+    from app.portfolio import CUSTOM_GROUP_LABEL_FA
+
+    customs = db.query(CustomAsset).filter(CustomAsset.user_id == uid).order_by(CustomAsset.id).all()
+    files["custom_assets.csv"] = _csv(
+        ["نام", "گروه", "ارزش (تومان)", "آخرین به‌روزرسانی (میلادی)", "تاریخ ثبت (میلادی)"],
+        [[_text(c.name), CUSTOM_GROUP_LABEL_FA.get(c.group_key, c.group_key), _num(c.value_toman),
+          _greg(c.updated_at), _greg(c.created_at)] for c in customs],
+    )
 
     debts = db.query(Debt).filter(Debt.user_id == uid, Debt.deleted_at.is_(None)).order_by(Debt.id).all()
     files["debts.csv"] = _csv(

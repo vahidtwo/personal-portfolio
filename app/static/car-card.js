@@ -5,7 +5,11 @@
   var sheet = document.querySelector("[data-car-sheet]");
   var confirmBox = document.querySelector("[data-car-confirm]");
   var toast = document.querySelector("[data-car-toast]");
+  var manualBox = document.querySelector("[data-car-manual]");
+  var askBox = document.querySelector("[data-car-ask]");
+  var zeroBox = document.querySelector("[data-car-zero]");
   if (!section || !sheet || !confirmBox) return;
+  var boxes = [sheet, confirmBox, manualBox, askBox, zeroBox].filter(Boolean);
   var returnFocus = null;
   var toastTimer = null;
 
@@ -31,14 +35,15 @@
   }
 
   function closeAll() {
-    [sheet, confirmBox].forEach(function (el) { el.hidden = true; });
+    boxes.forEach(function (el) { el.hidden = true; });
     if (returnFocus && document.contains(returnFocus)) returnFocus.focus();
     returnFocus = null;
   }
 
-  function setErr(msg) {
-    var input = sheet.querySelector("#car-token");
-    var err = sheet.querySelector("[data-car-err]");
+  function setErr(msg, box) {
+    box = box || sheet;
+    var input = box.querySelector("input:not([type=hidden])");
+    var err = box.querySelector("[data-car-err]");
     err.textContent = msg || "";
     err.hidden = !msg;
     if (msg) { input.setAttribute("aria-invalid", "true"); input.focus(); } else { input.removeAttribute("aria-invalid"); }
@@ -49,6 +54,31 @@
     var menu = section.querySelector("[data-car-menu]");
     var toggle = section.querySelector("[data-car-menu-toggle]");
     if (menu && toggle && !toggle.hidden) { menu.hidden = true; toggle.setAttribute("aria-expanded", "false"); returnFocus = toggle; }
+    var cardVal = section.querySelector(".val .num");
+    if (kind === "manual" && manualBox) {
+      var input = manualBox.querySelector("#car-manual-value");
+      var plain = cardVal && cardVal.getAttribute("data-value");
+      input.value = plain && plain !== "0" ? plain : "";
+      input.dispatchEvent(new Event("blur")); // amount-input paints «۹۵۰٬۰۰۰٬۰۰۰»
+      setErr("", manualBox);
+      manualBox.hidden = false;
+      input.focus();
+      return;
+    }
+    if (kind === "ask" && askBox) {
+      var askNum = askBox.querySelector(".num");
+      if (cardVal && askNum) askNum.textContent = cardVal.textContent;
+      askBox.hidden = false;
+      askBox.querySelector("[data-car-close]").focus();
+      return;
+    }
+    if (kind === "zero" && zeroBox) {
+      var zNum = zeroBox.querySelector(".num");
+      if (cardVal && zNum) zNum.textContent = cardVal.textContent;
+      zeroBox.hidden = false;
+      zeroBox.querySelector("[data-car-close]").focus();
+      return;
+    }
     if (kind === "confirm") {
       var val = section.querySelector(".val .num");
       var target = confirmBox.querySelector(".num");
@@ -62,6 +92,8 @@
     var submit = sheet.querySelector('button[type="submit"]');
     submit.textContent = submit.getAttribute("data-label-" + kind);
     sheet.querySelector("#car-token").value = "";
+    var replace = sheet.querySelector("[data-car-replace]");
+    if (replace) replace.value = opener && opener.hasAttribute("data-car-replace-yes") ? "1" : "";
     setErr("");
     sheet.hidden = false;
     sheet.querySelector("#car-token").focus();
@@ -72,10 +104,10 @@
     if (opener) { e.preventDefault(); openBox(opener.getAttribute("data-car-open"), opener); return; }
     var closer = e.target.closest("[data-car-close]");
     if (closer) { e.preventDefault(); closeAll(); return; }
-    if (e.target === sheet || e.target === confirmBox) closeAll();
+    if (boxes.indexOf(e.target) !== -1) closeAll();
   });
   document.addEventListener("keydown", function (e) {
-    if (e.key === "Escape" && (!sheet.hidden || !confirmBox.hidden)) { e.preventDefault(); closeAll(); }
+    if (e.key === "Escape" && boxes.some(function (b) { return !b.hidden; })) { e.preventDefault(); closeAll(); }
   });
 
   function showToast() {
@@ -108,16 +140,29 @@
     if (form.hasAttribute("data-car-connect") && !form.querySelector("#car-token").value.trim()) {
       setErr("توکن API سنجه را بچسبانید."); return;
     }
+    if (form.hasAttribute("data-car-manual-form")) {
+      var typed = window.NumberFa ? window.NumberFa.normalize(form.querySelector("#car-manual-value").value) : null;
+      if (typed === null || /^-/.test(typed || "")) { setErr("فقط عدد وارد کنید", manualBox); return; }
+      if (typed === "" || Number(typed) === 0) {
+        var card = section.querySelector("[data-car-card]");
+        if (card && card.getAttribute("data-car-state") === "manual") { manualBox.hidden = true; openBox("zero", returnFocus); }
+        else setErr("ارزش امروز را وارد کنید.", manualBox);
+        return;
+      }
+    }
     busy(btn, true);
     fetch(form.action, { method: "POST", body: new FormData(form), credentials: "same-origin", headers: { Accept: "application/json" } })
       .then(function (r) { return r.json().catch(function () { return { ok: false, message: "خطا؛ دوباره امتحان کنید." }; }); })
       .then(function (data) {
         busy(btn, false);
         var connect = form.hasAttribute("data-car-connect");
+        var isManual = /\/manual$/.test(form.action);
+        if (connect && !data.ok && data.error === "manual") { sheet.hidden = true; openBox("ask", returnFocus); return; }
         if (connect && !data.ok) { setErr(data.message); return; }
+        if (isManual && !data.ok && form.hasAttribute("data-car-manual-form")) { setErr(data.message || "ارزش امروز را درست وارد کنید.", manualBox); return; }
         var isDisconnect = /\/disconnect$/.test(form.action);
         var isUndo = /\/undo$/.test(form.action);
-        if ((data.ok && (connect || isDisconnect || isUndo)) && !saveBarDirty()) {
+        if ((data.ok && (connect || isDisconnect || isUndo || isManual)) && !saveBarDirty()) {
           // value moved in or out of the totals: reload so totals/charts are right (toast is server-rendered)
           var hf = document.querySelector("[data-assets-form]");
           if (hf) hf.dispatchEvent(new Event("assets:saved")); // nothing unsaved: no leave warning on this reload
@@ -148,4 +193,7 @@
   if (toast && !toast.hidden) showToast();
   if (!sheet.hidden) sheet.querySelector("#car-token").focus();
   else if (!confirmBox.hidden) confirmBox.querySelector("[data-car-close]").focus();
+  else if (manualBox && !manualBox.hidden) manualBox.querySelector("#car-manual-value").focus();
+  else if (askBox && !askBox.hidden) askBox.querySelector("[data-car-close]").focus();
+  else if (zeroBox && !zeroBox.hidden) zeroBox.querySelector("[data-car-close]").focus();
 })();

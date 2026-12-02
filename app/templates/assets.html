@@ -13,7 +13,7 @@
       <p>مقدار هر دارایی را وارد کنید؛ ارزش با قیمت روز حساب می‌شود.</p>
     </div>
     {%- set held_count = namespace(n=0) %}{% for g in asset_groups %}{% for r in g.rows %}{% if r.held %}{% set held_count.n = held_count.n + 1 %}{% endif %}{% endfor %}{% endfor %}
-    {%- set is_empty = held_count.n == 0 %}
+    {%- set is_empty = held_count.n == 0 and not custom_rows %}
     <div class="assets-total{% if is_empty %} v2-hide{% endif %}" aria-live="polite" id="assets-total">
       <span class="assets-total-label">جمع دارایی</span>
       <span class="assets-total-value"><b class="num" data-assets-total{{ amt_attrs(("data-base", "assets-total-base", assets_total_plain)) }}>{{ amt("assets-total", assets_total_label) }}</b> <span class="assets-unit">تومان</span></span>
@@ -89,6 +89,30 @@
     </div>
     <div class="assets-col">
       {{ asset_group(asset_groups[2]) }}
+      {%- if custom_rows %}
+      {#- «دارایی دیگر»: manual toman values; edited from their own sheet (custom_asset_forms.html), not this form. -#}
+      <section class="asset-group" data-asset-group="custom" data-group-title="دارایی دیگر" aria-labelledby="group-custom">
+        <div class="asset-group-head">
+          <div class="v2-ghead"><h2 id="group-custom">دارایی دیگر</h2><span class="v2-count">{{ custom_rows | length | string | fa }} دارایی</span></div>
+          <span class="asset-group-total"><bdi class="num mask-sm" data-mask="portfolio" data-group-total{{ amt_attrs(("data-base", "group-custom-base", custom_total_plain)) }}>{{ amt("group-custom", custom_total_label) }}</bdi> تومان</span>
+        </div>
+        {%- for c in custom_rows %}
+        <div class="arow p6-crow" data-custom-row="{{ c.id }}" data-name="{{ c.name }}" data-group="{{ c.group_key }}"{{ amt_attrs(("data-value", "custom-" ~ c.id ~ "-plain", c.value_plain)) }}>
+          <span class="arow-logo"><img src="/static/logos/custom.svg" alt="" width="24" height="24"></span>
+          <div class="arow-info">
+            <span class="arow-name p6-cname">{{ c.name }}<span class="p6-manual">دستی</span></span>
+            <span class="arow-worth">{{ c.group_fa }}</span>
+            <span class="p6-meta">{{ c.meta }}</span>
+            {%- if c.stale %}<span class="p6-stale">این ارزش ۳ ماه است به‌روز نشده.</span>{% endif %}
+          </div>
+          <div class="v2-field">
+            <a class="arow-input p6-cval" href="/assets?custom=edit&amp;id={{ c.id }}#custom-sheet" data-custom-edit="{{ c.id }}" aria-label="ویرایش {{ c.name }}"><bdi class="num mask-sm" data-mask="portfolio">{{ amt("custom-" ~ c.id, c.value_label) }}</bdi><span class="arow-unit">تومان</span></a>
+          </div>
+          <button type="button" class="v2-more" aria-label="گزینه‌های {{ c.name }}" aria-haspopup="menu" aria-expanded="false" data-custom-more="{{ c.id }}"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="5" cy="12" r="1.8" fill="currentColor"/><circle cx="12" cy="12" r="1.8" fill="currentColor"/><circle cx="19" cy="12" r="1.8" fill="currentColor"/></svg></button>
+        </div>
+        {%- endfor %}
+      </section>
+      {%- endif %}
       {#- Car (Sanjeh) card v2: status + actions; the token is never in this form (see partials/car_forms.html). -#}
       <section class="asset-group" data-asset-group="car" aria-labelledby="group-car">
         <div class="asset-group-head">
@@ -110,6 +134,7 @@
   </div>
 </form>
 {% include "partials/car_forms.html" %}
+{% include "partials/custom_asset_forms.html" %}
 {% endblock %}
 {% block scripts %}
 <script src="/static/number-format.js?v={{ static_v }}" defer></script>
@@ -117,4 +142,5 @@
 <script src="/static/assets-page.js?v={{ static_v }}" defer></script>
 <script src="/static/assets-v2.js?v={{ static_v }}" defer></script>
 <script src="/static/car-card.js?v={{ static_v }}" defer></script>
+<script src="/static/custom-assets.js?v={{ static_v }}" defer></script>
 {% endblock %}

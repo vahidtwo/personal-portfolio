@@ -35,6 +35,11 @@ def _register(client: TestClient, username: str = "sara_demo") -> None:
     assert resp.status_code == 303
 
 
+def _login(client: TestClient, username: str) -> None:
+    client.cookies.clear()
+    client.post("/login", data={"username": username, "password": "password123", "csrf": _csrf(client, "/login")})
+
+
 def _html(response, status: int, title: str, body: str, *, doc: str | None = None) -> str:
     assert response.status_code == status
     assert "text/html" in response.headers.get("content-type", "")
@@ -211,3 +216,25 @@ def test_missing_and_foreign_rows_share_the_same_html_404(client: TestClient):
     assert json_foreign.json()["ok"] is False
     with SessionLocal() as db:
         assert db.get(Debt, debt_id) is not None
+
+    from datetime import datetime, timezone
+    with SessionLocal() as db:
+        db.get(Debt, debt_id).deleted_at = datetime.now(timezone.utc)
+        db.commit()
+    _login(client, "alice")
+    soft = client.post(
+        f"/profile/debts/{debt_id}",
+        data={
+            "title": "edited",
+            "monthly_toman": "1",
+            "months_left": "1",
+            "due_year": "1405",
+            "due_month": "1",
+            "due_day": "1",
+            "csrf": _csrf(client, "/profile"),
+        },
+        follow_redirects=False,
+    )
+    soft_text = _html(soft, 404, TITLE_404, BODY_404, doc=DOC_404)
+    assert "بدهی پیدا نشد" not in soft_text
+    assert "وام نمونه" not in soft_text

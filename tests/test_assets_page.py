@@ -8,7 +8,7 @@ from tests.test_holdings import _csrf, _register, no_network  # noqa: F401
 
 STATIC = Path(__file__).resolve().parents[1] / "app" / "static"
 QTY_FIELDS = ("gold_grams", "coin_emami", "coin_bahar", "coin_half", "coin_quarter", "coin_gram", "silver_grams",
-              "btc", "ada", "eth", "sol", "doge", "matic", "usd", "cash_toman")
+              "btc", "ada", "eth", "sol", "doge", "matic", "usd", "eur", "cash_toman")
 
 
 def _assets_form(html):

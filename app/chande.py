@@ -30,6 +30,7 @@ CHANDE_SYMBOLS = {
     "doge": "DOGE",
     "matic": "MATIC",
     "usd": "USD",
+    "eur": "EUR",
 }
 
 
@@ -48,7 +49,8 @@ def normalize_price_toman(key: str, raw: Decimal) -> Decimal:
     return raw
 
 
-async def _fetch_chande_prices_live() -> list[FetchedPrice]:
+async def fetch_chande_found() -> dict[str, tuple[Decimal, str | None]]:
+    """Prices chande.net has right now, by internal key (silver per gram). Keys it lacks are left out."""
     headers = {
         "Accept": "application/json",
         "User-Agent": "daraiito/1.0 (+https://daraiito.ir)",
@@ -63,41 +65,21 @@ async def _fetch_chande_prices_live() -> list[FetchedPrice]:
         raise ValueError("Unexpected chande.net payload")
 
     by_symbol = {row.get("symbol"): row for row in items if isinstance(row, dict)}
-    fetched_at = utcnow()
-    result: list[FetchedPrice] = []
-    missing: list[str] = []
+    found: dict[str, tuple[Decimal, str | None]] = {}
     for key, symbol in CHANDE_SYMBOLS.items():
         row = by_symbol.get(symbol)
-        if not row:
-            missing.append(symbol)
-            continue
-        raw = row.get("priceToman")
+        raw = row.get("priceToman") if row else None
         if raw is None:
-            missing.append(symbol)
             continue
-        price = normalize_price_toman(key, Decimal(str(raw)))
-        result.append(
-            FetchedPrice(
-                key=key,
-                symbol=symbol,
-                price_toman=price,
-                source_updated_at=str(row.get("updatedAt") or "") or None,
-                fetched_at=fetched_at,
-            )
-        )
-    if missing:
-        raise ValueError("Missing symbols from chande.net: " + ", ".join(missing))
-    return result
+        found[key] = (normalize_price_toman(key, Decimal(str(raw))), str(row.get("updatedAt") or "") or None)
+    return found
 
 
 async def fetch_chande_prices() -> list[FetchedPrice]:
-    try:
-        return await _fetch_chande_prices_live()
-    except Exception as exc:
-        logger.warning("chande.net unavailable (%s); using Arzban (fm5.ir) backup", exc)
-        from app.arzban import fetch_arzban_prices
+    """All market prices: bonbast -> chande -> tgju -> navasan, then stored DB prices (see app.price_sources)."""
+    from app.price_sources import fetch_all_prices
 
-        return await fetch_arzban_prices()
+    return await fetch_all_prices()
 
 
 def _num(value: object) -> str | None:

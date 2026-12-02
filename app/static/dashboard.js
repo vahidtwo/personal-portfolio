@@ -33,6 +33,7 @@
     doge: "#eab308",
     matic: "#a855f7",
     usd: "#22c55e",
+    eur: "#1d4ed8",
     cash: "#38bdf8",
     car: "#94a3b8",
     total: "#3ee0b8",

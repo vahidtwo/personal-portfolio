@@ -2868,7 +2868,7 @@ html[data-show-portfolio="1"] .dv-tile b[data-mask="portfolio"]{font-size:clamp(
   .dv-sheet .grid-form{grid-template-columns:1fr!important}.dv-sheet .grid-form>*{grid-column:1/-1}
   .dv-tile{padding:10px 12px}
   .dv-row{grid-template-columns:minmax(0,1fr) 44px;grid-template-areas:"t dots" "a dots" "meta meta"}
-  .dv-row .t{grid-area:t}.dv-row .a{grid-area:a;text-align:start;display:flex;gap:6px;align-items:baseline}.dv-row .a small{display:inline}
+  .dv-row .t{grid-area:t}.dv-row .a{grid-area:a;text-align:start;display:flex;flex-wrap:wrap;gap:6px;align-items:baseline}.dv-row .a small{display:inline;white-space:nowrap}
   .dv-dots{grid-area:dots;grid-row:auto;grid-column:auto;align-self:start}.dv-meta{grid-area:meta}
   .dv-menu{top:100%}
 }
@@ -2905,7 +2905,7 @@ html[data-show-portfolio="1"] .dv-tile b[data-mask="portfolio"]{font-size:clamp(
 .dv-row .dv-meta{row-gap:8px}
 .dv-row.is-paid .t b{color:var(--text)}
 .dv-row.is-paid .a b{color:var(--text-muted)}
-.dv-row .a{white-space:normal}.dv-row .a b{white-space:nowrap}
+.dv-row .a{white-space:normal}.dv-row .a b{white-space:nowrap}.dv-row .a small{white-space:nowrap}
 .dv-due-line{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;flex:1 1 100%;min-width:0}
 .dv-remind{display:inline-flex;flex-wrap:wrap;align-items:center;gap:4px 6px;max-width:100%;margin-inline-start:auto;box-sizing:border-box;
   padding:3px 8px;border-radius:999px;border:1px solid #7a8494;color:var(--text-muted);font-size:12.5px;font-weight:600;line-height:1.4;

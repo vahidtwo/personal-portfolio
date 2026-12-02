@@ -129,6 +129,9 @@ def test_row_menu_is_separate_from_amount():
     assert "grid-template-areas:\"ic t dots\" \"ic a dots\"" in CSS
     assert ".sp-dots{width:44px;height:44px;min-width:44px;min-height:44px" in CSS
     assert ".dv-menu{top:100%}" in CSS and ".sp-menu{top:100%}" in CSS
+    assert "display:flex;flex-wrap:wrap" in CSS[CSS.find(".dv-row .a{grid-area:a"):CSS.find(".dv-row .a{grid-area:a")+200]
+    assert ".dv-row .a small{display:inline;white-space:nowrap}" in CSS
+    assert ".dv-row .a small{white-space:nowrap}" in CSS
 
 
 def test_loan_and_spend_rows_keep_separate_menu_markup(client, no_network, clock):
@@ -152,8 +155,10 @@ def test_rtl_arrow_markup_points_correct_way(client, no_network, clock):
     assert "border-inline-start:2px solid currentColor" not in CSS
     assert ".v2-adv[open] summary .main-nav-icon{transform:rotate(-90deg)}" in CSS
     assert "transform: rotate(-135deg)" in CSS
-    assert 'class="rtl-arrow rtl-arrow-back"' in daily and CHEV_RIGHT in daily
-    assert 'class="rtl-arrow rtl-arrow-fwd"' in daily and CHEV_LEFT_MONTH in daily
+    prev = re.search(r'<a[^>]*aria-label="ماه قبل"[^>]*>.*?</a>', daily, re.S)
+    nxt = re.search(r'<a[^>]*aria-label="ماه بعد"[^>]*>.*?</a>', daily, re.S)
+    assert prev and 'rtl-arrow-back' in prev.group(0) and CHEV_RIGHT in prev.group(0)
+    assert nxt and 'rtl-arrow-fwd' in nxt.group(0) and CHEV_LEFT_MONTH in nxt.group(0)
     icons = (STATIC.parent / "templates" / "partials" / "nav_icons.html").read_text()
     assert f'd="M14.5 6 8.5 12l6 6"' in icons or f'd="{CHEV_LEFT}"' in icons
 

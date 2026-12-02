@@ -3,7 +3,9 @@ name: web tests
 on:
   pull_request:
   push:
-    branches: [main]
+    # main: deploy-path CI. Feature branch listed so PR #111 can get a real pytest
+    # job when pull_request events queue with 0 jobs (seen after close/reopen).
+    branches: [main, feat/p6-05-buy-price]
 
 permissions:
   contents: read

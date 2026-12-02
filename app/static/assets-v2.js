@@ -196,7 +196,8 @@
     return both;
   }
   function pickSheet(back) {
-    var groups = $$("[data-asset-group]", form).filter(function (g) { return g.dataset.assetGroup !== "car"; });
+    var groups = $$("[data-asset-group]", form).filter(function (g) { return g.dataset.assetGroup !== "car" && g.dataset.assetGroup !== "custom"; });
+    var customTpl = document.getElementById("custom-pick-tpl"); // «دارایی دیگر (ارزش دستی)» group buttons
     var list = groups.map(function (g) {
       var rows = $$("[data-asset-row]", g).filter(function (r) { return r.hidden; });
       if (!rows.length) return "";
@@ -206,12 +207,15 @@
       }).join("") + "</ul>";
     }).join("");
     var el = openDialog('<div class="v2-shead"><h2 id="v2-st">افزودن دارایی</h2>' + X + "</div>" +
-      '<label class="lbl" for="v2-s">جست‌وجو</label><input class="v2-search" id="v2-s" type="search" placeholder="مثلاً سکه یا دلار" autocomplete="off">' +
-      '<div class="v2-pick">' + (list || '<p class="hint">همهٔ دارایی‌ها اضافه شده‌اند.</p>') + "</div>", { back: back, focus: "#v2-s" });
+      '<label class="lbl" for="v2-s">جست‌وجو</label><input class="v2-search" id="v2-s" type="search" placeholder="' +
+      (customTpl ? "مثلاً یورو، تتر یا سپرده" : "مثلاً سکه یا دلار") + '" autocomplete="off">' +
+      '<div class="v2-pick">' + (list || (customTpl ? "" : '<p class="hint">همهٔ دارایی‌ها اضافه شده‌اند.</p>')) +
+      (customTpl ? customTpl.innerHTML : "") + "</div>", { back: back, focus: "#v2-s" });
     $("#v2-s", el).addEventListener("input", function () {
       var q = this.value.trim();
       $$(".v2-pick li", el).forEach(function (li) { li.hidden = q !== "" && li.dataset.q.indexOf(q) === -1; });
-      $$(".v2-pick h3", el).forEach(function (h) {
+      $$("[data-custom-pick]", el).forEach(function (c) { c.hidden = q !== "" && c.dataset.q.indexOf(q) === -1; });
+      $$(".v2-pick h3:not(.p6-ch)", el).forEach(function (h) {
         var ul = h.nextElementSibling;
         h.hidden = !!ul && !$$("li", ul).some(function (li) { return !li.hidden; });
       });

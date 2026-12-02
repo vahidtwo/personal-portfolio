@@ -203,6 +203,7 @@ ASSET_SPARKLINE_COLORS = {
     "matic": "#a855f7",
     "usd": "#22c55e",
     "eur": "#1d4ed8",
+    "usdt": "#26a17b",
     "cash": "#38bdf8",
     "car": "#94a3b8",
 }
@@ -267,7 +268,7 @@ def snapshot_unit_prices(snap) -> dict[str, Decimal] | None:
 
 def value_at_prices(view, then_prices: dict[str, Decimal]) -> Decimal:
     """Today's holdings valued at older unit prices (assets with no older price: unchanged)."""
-    total = Decimal("0")
+    total = Decimal(getattr(view, "custom_total", 0) or 0)  # manual values never move with prices
     for row in view.rows:
         then = then_prices.get(row.key)
         if row.key in NO_PRICE_MOVE_KEYS or row.unit_price is None or then is None:

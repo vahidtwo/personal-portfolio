@@ -15,7 +15,7 @@ from app.chande import CHANDE_SYMBOLS, FetchedPrice, fetch_chande_found
 from app.config import BONBAST_URL, NAVASAN_API_KEY, NAVASAN_URL, TGJU_URL
 from app.db import SessionLocal
 from app.models import utcnow
-from app.portfolio import load_prices
+from app.portfolio import OPTIONAL_PRICE_KEYS, load_prices
 
 logger = logging.getLogger(__name__)
 
@@ -49,6 +49,7 @@ _TGJU_RIAL = {
     "coin_quarter": "rob",
     "coin_gram": "gerami",
     "silver": "silver_999",
+    "usdt": "crypto-tether-irr",
 }
 _TGJU_USD = {
     "btc": "crypto-bitcoin",
@@ -121,6 +122,7 @@ async def fetch_all_prices() -> list[FetchedPrice]:
             )
             missing.remove(key)
             logger.info("No source had %s; kept stored price", key)
+    missing = [k for k in missing if k not in OPTIONAL_PRICE_KEYS]  # e.g. USDT: offered only when a feed has it
     if missing:
         raise ValueError("Missing symbols from all price sources: " + ", ".join(missing))
     return result

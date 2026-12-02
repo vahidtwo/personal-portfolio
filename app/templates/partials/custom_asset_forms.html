@@ -1,0 +1,55 @@
+{#- «دارایی دیگر» add / edit sheet, zero confirm and delete-undo toast (outside the holdings form).
+    Server-opened with ?custom=add|edit / ?custom_zero=… so it all works without JS; custom-assets.js adds in-place use. -#}
+{%- set gicons = {"deposit": "🏦", "property": "🏠", "equity": "📈", "other": "📦"} %}
+<template id="custom-pick-tpl">
+  <div class="p6-csec" data-custom-pick data-q="دارایی دیگر سپرده بانکی ملک خانه آپارتمان زمین سهام صندوق بورس سایر">
+    <h3 class="p6-ch">دارایی دیگر (ارزش دستی)</h3>
+    <p class="p6-sec-sub">قیمت بازار ندارد؛ خودتان ارزش تومانی را وارد می‌کنید.</p>
+    <div class="p6-groups" role="group" aria-label="گروه دارایی دیگر">
+      {%- for k, label in custom_groups %}
+      <button type="button" data-custom-add="{{ k }}"><span class="p6-gi" aria-hidden="true">{{ gicons[k] }}</span><span>{{ label }}</span></button>
+      {%- endfor %}
+    </div>
+  </div>
+</template>
+<div class="car-scrim" id="custom-sheet" data-custom-sheet {% if not custom_open %}hidden{% endif %}>
+  <div class="car-sheet p6-csheet" role="dialog" aria-modal="true" aria-labelledby="custom-sheet-title">
+    <h2 id="custom-sheet-title" data-title-add="افزودن دارایی دیگر" data-title-edit="ویرایش دارایی">{% if custom_open == "edit" %}ویرایش دارایی{% else %}افزودن دارایی دیگر{% endif %}</h2>
+    <form method="post" action="{% if custom_edit %}/assets/custom/{{ custom_edit.id }}{% else %}/assets/custom{% endif %}" data-custom-form novalidate>
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <fieldset class="p6-groups p6-gpick">
+        <legend class="car-field-label">گروه</legend>
+        {%- for k, label in custom_groups %}
+        <label><input type="radio" name="group_key" value="{{ k }}"{% if k == custom_group %} checked{% endif %}><span class="p6-gi" aria-hidden="true">{{ gicons[k] }}</span><span>{{ label }}</span></label>
+        {%- endfor %}
+      </fieldset>
+      <label class="car-field" for="custom-name"><span>نام</span></label>
+      <div class="p6-inp"><input name="name" id="custom-name" maxlength="40" placeholder="مثلاً سپردهٔ بانک ملت" value="{{ custom_edit.name if custom_edit else '' }}" aria-describedby="custom-name-count custom-name-err"></div>
+      <div class="p6-count" id="custom-name-count"><span>حداکثر ۴۰ حرف</span><span data-custom-count></span></div>
+      <p class="car-err" id="custom-name-err" data-custom-err="name" hidden></p>
+      <label class="car-field" for="custom-value"><span>ارزش امروز (تومان)</span></label>
+      <div class="p6-inp"><input name="value_toman" id="custom-value" inputmode="numeric" dir="ltr" placeholder="۰" data-thousands data-max-decimals="0" aria-describedby="custom-value-err custom-value-hint"><span class="u">تومان</span></div>
+      <p class="car-err" id="custom-value-err" data-custom-err="value_toman" hidden></p>
+      <p class="car-hint" id="custom-value-hint">این عدد خودکار به‌روز نمی‌شود. هر وقت خواستید ویرایشش کنید.</p>
+      <div class="acts">
+        <a class="btn btn-ghost" href="/assets#group-custom" data-custom-close>انصراف</a>
+        <button type="submit" class="btn btn-primary" data-busy="در حال ذخیره…" data-label-add="افزودن دارایی" data-label-edit="ذخیره">{% if custom_open == "edit" %}ذخیره{% else %}افزودن دارایی{% endif %}</button>
+      </div>
+    </form>
+  </div>
+</div>
+<div class="car-scrim" id="custom-zero" data-custom-zero {% if not custom_zero %}hidden{% endif %}>
+  <div class="car-sheet" role="alertdialog" aria-modal="true" aria-labelledby="custom-zero-title" aria-describedby="custom-zero-body">
+    <h2 id="custom-zero-title">حذف این دارایی؟</h2>
+    <p id="custom-zero-body">«<span data-custom-zero-name>{{ custom_zero.name if custom_zero else '' }}</span>»<span data-custom-zero-amt> (<bdi class="num mask-sm" data-mask="portfolio" data-custom-zero-value>{% if custom_zero %}{{ amt("custom-zero-value", custom_zero.value_label) }}{% endif %}</bdi> تومان)</span> از فهرست و جمع دارایی‌ها برداشته می‌شود.</p>
+    <form method="post" action="{% if custom_zero %}/assets/custom/{{ custom_zero.id }}/delete{% else %}/assets/custom/0/delete{% endif %}" data-custom-delete-form class="acts">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <a class="btn btn-ghost" href="/assets#group-custom" data-custom-close>انصراف</a>
+      <button type="submit" class="btn btn-danger" data-busy="در حال حذف…">حذف</button>
+    </form>
+  </div>
+</div>
+<div class="p6-toast" role="status" data-custom-toast {% if not custom_undo %}hidden{% endif %}>
+  <span>«<span data-custom-toast-name>{{ custom_undo.name if custom_undo else '' }}</span>» حذف شد</span>
+  <form method="post" action="/assets/custom/undo" data-custom-undo-form><input type="hidden" name="csrf" value="{{ csrf }}"><button type="submit">بازگرداندن</button></form>
+</div>

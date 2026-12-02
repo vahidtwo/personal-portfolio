@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from decimal import Decimal
 
@@ -24,6 +24,7 @@ ASSET_ORDER = (
     "sol",
     "doge",
     "matic",
+    "usdt",
     "usd",
     "eur",
     "cash",
@@ -44,6 +45,7 @@ ASSET_LABEL_FA = {
     "sol": "سولانا",
     "doge": "دوج‌کوین",
     "matic": "پالیگان",
+    "usdt": "تتر",
     "usd": "دلار آمریکا",
     "eur": "یورو",
     "cash": "نقد",
@@ -155,6 +157,14 @@ ASSET_META = {
         "qty_attr": "matic",
         "qty_places": 4,
     },
+    "usdt": {
+        "name_fa": "تتر",
+        "name_en": "Tether",
+        "unit_fa": "USDT",
+        "unit_en": "USDT",
+        "qty_attr": "usdt",
+        "qty_places": 2,
+    },
     "usd": {
         "name_fa": "دلار آمریکا",
         "name_en": "US Dollar",
@@ -190,6 +200,17 @@ ASSET_META = {
 }
 
 MANUAL_TOman_KEYS = frozenset({"cash"})
+# Priced types offered only when a feed carries them: a missing price is not a fetch error and an
+# unheld one is not reported as missing.
+OPTIONAL_PRICE_KEYS = frozenset({"usdt"})
+
+CUSTOM_GROUP_LABEL_FA = {
+    "deposit": "سپرده بانکی",
+    "property": "ملک",
+    "equity": "سهام و صندوق",
+    "other": "سایر",
+}
+CUSTOM_KEY_PREFIX = "custom:"
 
 
 UNIT_PRICE_EXCLUDED = frozenset({"cash", "car"})
@@ -219,11 +240,27 @@ class AssetRow:
 
 
 @dataclass
+class CustomRow:
+    id: int
+    key: str  # stable snapshot key, "custom:<id>"
+    name: str
+    group_key: str
+    group_fa: str
+    value_toman: Decimal
+    updated_at: datetime | None
+
+
+@dataclass
 class PortfolioView:
     rows: list[AssetRow]
     total_toman: Decimal
     prices_fetched_at: datetime | None
     missing_prices: list[str]
+    custom_rows: list[CustomRow] = field(default_factory=list)
+
+    @property
+    def custom_total(self) -> Decimal:
+        return sum((r.value_toman for r in self.custom_rows), Decimal("0"))
 
 
 def load_prices(db: Session) -> dict[str, MarketPrice]:
@@ -246,8 +283,32 @@ def _qty(user: User, key: str) -> Decimal:
     return Decimal(getattr(user, attr) or 0)
 
 
+def car_is_manual(user: User) -> bool:
+    return (getattr(user, "car_source", None) or "none") == "manual"
+
+
+def custom_rows_for(user: User) -> list[CustomRow]:
+    rows = []
+    for item in getattr(user, "custom_assets", None) or []:
+        value = Decimal(item.value_toman or 0).quantize(Decimal("1"))
+        rows.append(
+            CustomRow(
+                id=item.id,
+                key=f"{CUSTOM_KEY_PREFIX}{item.id}",
+                name=item.name,
+                group_key=item.group_key,
+                group_fa=CUSTOM_GROUP_LABEL_FA.get(item.group_key, CUSTOM_GROUP_LABEL_FA["other"]),
+                value_toman=value,
+                updated_at=item.updated_at,
+            )
+        )
+    return rows
+
+
 def user_has_assets(user: User) -> bool:
     """True if the user has any non-zero holding (quantity or manual toman amount)."""
+    if any(r.value_toman > 0 for r in custom_rows_for(user)):
+        return True
     for key in ASSET_ORDER:
         if key == "car":
             if (user.car_count or 0) > 0:
@@ -274,7 +335,7 @@ def build_portfolio(user: User, prices: dict[str, MarketPrice]) -> PortfolioView
                 count = 1
             quantity = Decimal(count) if count > 0 else Decimal("0")
             unit_price = (amount / quantity).quantize(Decimal("1")) if quantity > 0 else None
-            from_sanjeh = bool(getattr(user, "sanjeh_token", None))
+            from_sanjeh = bool(getattr(user, "sanjeh_token", None)) and not car_is_manual(user)
             rows.append(
                 AssetRow(
                     key=key,
@@ -320,7 +381,8 @@ def build_portfolio(user: User, prices: dict[str, MarketPrice]) -> PortfolioView
         if market and (fetched_at is None or market.fetched_at > fetched_at):
             fetched_at = market.fetched_at
         if unit_price is None:
-            missing.append(key)
+            if key not in OPTIONAL_PRICE_KEYS or quantity > 0:
+                missing.append(key)
             value = Decimal("0")
         else:
             value = (quantity * unit_price).quantize(Decimal("1"))
@@ -339,11 +401,14 @@ def build_portfolio(user: User, prices: dict[str, MarketPrice]) -> PortfolioView
         )
         total += value
 
+    custom = custom_rows_for(user)
+    total += sum((r.value_toman for r in custom), Decimal("0"))
     return PortfolioView(
         rows=rows,
         total_toman=total.quantize(Decimal("1")),
         prices_fetched_at=fetched_at,
         missing_prices=missing,
+        custom_rows=custom,
     )
 
 
@@ -354,6 +419,8 @@ def snapshot_user(db: Session, user: User, prices: dict[str, MarketPrice], taken
     breakdown = {
         row.key: str(row.value_toman) for row in view.rows
     }
+    for crow in view.custom_rows:
+        breakdown[crow.key] = str(crow.value_toman)
     breakdown["total"] = str(view.total_toman)
     breakdown["unit_price"] = {
         row.key: str(row.unit_price) for row in view.rows if row.unit_price is not None

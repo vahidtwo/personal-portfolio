@@ -49,7 +49,7 @@ def _connect(client, token="FAKE-OK", **kw):
 def test_get_assets_never_calls_sanjeh_and_shows_empty_state(client, no_network, fake_sanjeh):
     _register(client)
     html = client.get("/assets").text
-    assert 'data-car-state="none"' in html and "اتصال به سنجه" in html and "ارزش خودرو را از سنجه بگیرید" in html
+    assert 'data-car-state="none"' in html and "اتصال به سنجه" in html and "از سنجه خودکار بگیرید یا ارزش تخمینی را خودتان وارد کنید." in html
     db, u = _user(); u.sanjeh_token = "FAKE"; u.car_fetched_at = None; db.commit(); db.close()
     client.get("/assets")
     assert fake_sanjeh.calls == []

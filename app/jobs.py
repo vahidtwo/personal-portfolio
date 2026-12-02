@@ -103,6 +103,8 @@ async def run_hourly_job(take_snapshots: bool = True, send_reminders: bool = Tru
 
 
 async def refresh_user_sanjeh_car(user: User) -> None:
+    if (user.car_source or "none") == "manual":
+        return  # the user typed this value; Sanjeh never overwrites or clears it
     if not user.sanjeh_token:
         user.car_toman = 0
         user.car_count = 0
@@ -126,7 +128,11 @@ async def refresh_user_sanjeh_car(user: User) -> None:
 async def refresh_all_sanjeh_cars() -> None:
     db = SessionLocal()
     try:
-        users = db.query(User).filter(User.sanjeh_token.isnot(None), User.sanjeh_token != "").all()
+        users = (
+            db.query(User)
+            .filter(User.sanjeh_token.isnot(None), User.sanjeh_token != "", User.car_source != "manual")
+            .all()
+        )
         for user in users:
             try:
                 await refresh_user_sanjeh_car(user)

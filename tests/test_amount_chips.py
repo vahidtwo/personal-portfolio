@@ -104,3 +104,63 @@ def test_per_key_typing_keeps_the_decimal_and_submits_what_was_typed(typed, show
 def test_caret_stays_after_the_same_digit_on_a_mid_edit():
     assert _run('m.reformat("12٬500", 2)') == {"value": "۱۲٬۵۰۰", "caret": 2}
     assert _run('m.reformat("1500.", 5)') == {"value": "۱٬۵۰۰٫", "caret": 6}
+
+
+def test_prevented_submit_restores_persian_grouped_digits():
+    """amount-input strips to Latin on submit so the server gets ASCII; if another listener
+    preventDefaults (validation, a confirm step, an in-place fetch), the field is painted again."""
+    js = r"""
+    const JS = process.argv[1];
+    function field(start) {
+      const input = { value: start, dataset: {}, form: null, selectionStart: 0,
+                      addEventListener() {}, setSelectionRange() {} };
+      const handlers = [];
+      const form = {
+        dataset: {},
+        querySelectorAll(sel) { return String(sel).includes("[data-thousands]") || String(sel).includes("data-thousands") ? [input] : []; },
+        addEventListener(type, fn) { if (type === "submit") handlers.push(fn); },
+      };
+      input.form = form;
+      global.document = {
+        activeElement: null,
+        querySelectorAll(sel) { return sel === "[data-thousands]" ? [input] : []; },
+      };
+      delete require.cache[require.resolve(JS)];
+      require(JS);
+      return { input, form, handlers };
+    }
+    function fire(handlers, prevent) {
+      const ev = { type: "submit", defaultPrevented: false, preventDefault() { this.defaultPrevented = true; } };
+      let during = null;
+      handlers.push(function (e) { if (prevent) e.preventDefault(); during = ev.targetValue; });
+      // The first handler is the stripper; give it a way to... actually capture after all sync handlers
+      // by wrapping: we snapshot input.value in our listener, which runs after the stripper.
+      const snap = { during: null };
+      const user = handlers.pop();
+      handlers.push(function (e) { snap.during = inputRef.value; user(e); });
+      var inputRef = currentInput;
+      handlers.forEach((fn) => fn(ev));
+      return new Promise((resolve) => setTimeout(() => resolve({ during: snap.during, after: inputRef.value, prevented: ev.defaultPrevented }), 0));
+    }
+    let currentInput;
+    (async () => {
+      const a = field("۳۵۰٬۰۰۰٬۰۰۰");
+      currentInput = a.input;
+      const prevented = await fire(a.handlers, true);
+      const b = field("۳۵۰٬۰۰۰٬۰۰۰");
+      currentInput = b.input;
+      const posted = await fire(b.handlers, false);
+      console.log(JSON.stringify({ prevented, posted }));
+    })();
+    """
+    out = subprocess.run(
+        ["node", "-e", js, str(JS)], capture_output=True, text=True, check=True
+    ).stdout
+    data = json.loads(out)
+    # In both cases the field is Latin while other listeners (and FormData) run, then
+    # painted back. A real navigation would unload before the paint; this document stays.
+    for case in ("prevented", "posted"):
+        assert data[case]["during"] == "350000000", case
+        assert data[case]["after"] == "۳۵۰٬۰۰۰٬۰۰۰", case
+    assert data["prevented"]["prevented"] is True
+    assert data["posted"]["prevented"] is False

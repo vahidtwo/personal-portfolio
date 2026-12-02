@@ -85,6 +85,15 @@
           // Invalid text is sent as typed so the server rejects it instead of silently saving 0.
           if (plain || !field.value.trim()) field.value = plain;
         });
+        // A later listener may cancel the post (client validation, a confirm step, an in-place
+        // fetch). The browser has already built the request body from the Latin values by the
+        // next task, so paint the grouped Persian display back; a real navigation unloads first.
+        setTimeout(function () {
+          form.querySelectorAll("[data-thousands]").forEach(function (field) {
+            var shown = displayAmount(field.value);
+            if (shown) field.value = shown;
+          });
+        }, 0);
       });
     }
   }

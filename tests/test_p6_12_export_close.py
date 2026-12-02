@@ -176,7 +176,7 @@ def test_export_headers_and_file_set(world):
     assert res.headers["x-content-type-options"] == "nosniff"
     names = set(_zip(res).namelist())
     assert names == {"account.csv", "holdings.csv", "debts.csv", "debt_payments.csv", "monthly_costs.csv",
-                     "spends.csv", "categories.csv", "merchant_memory.csv"}
+                     "spends.csv", "categories.csv", "merchant_memory.csv", "custom_assets.csv"}
 
 
 def test_every_csv_has_bom_and_persian_headers(world):
@@ -731,14 +731,15 @@ def _insert(c, table, **values):
 
 # ---- migration ---------------------------------------------------------------------------------
 
-def test_single_alembic_head_is_0017():
+def test_0017_is_in_the_single_alembic_chain():
     from alembic.config import Config
     from alembic.script import ScriptDirectory
 
     cfg = Config()
     cfg.set_main_option("script_location", str(ROOT / "app/migrations"))
     script = ScriptDirectory.from_config(cfg)
-    assert script.get_heads() == ["0017_close_requested_at"]
+    assert len(script.get_heads()) == 1
+    assert "0017_close_requested_at" in {r.revision for r in script.walk_revisions()}
     assert script.get_revision("0017_close_requested_at").down_revision == "0016_spend_category_memory"
 
 

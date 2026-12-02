@@ -50,7 +50,9 @@ def test_every_asset_field_of_the_save_handler_is_on_the_page(client, no_network
     _register(client)
     form = _assets_form(client.get("/assets").text)
     handler_fields = set(inspect.signature(profile_save).parameters) - {"request", "background_tasks", "db", "csrf", "clear_sanjeh", "next_url", "cash_toman_keep"}
-    assert handler_fields == set(QTY_FIELDS)  # Sanjeh token moved to /assets/car/connect (car card v2)
+    # usdt is offered only while a price feed carries it (tests/test_p6_04_asset_types.py covers it)
+    assert handler_fields == set(QTY_FIELDS) | {"usdt"}  # Sanjeh token moved to /assets/car/connect (car card v2)
+    handler_fields -= {"usdt"}
     for name in handler_fields:
         assert form.count(f'name="{name}"') == 1, name
     assert 'name="csrf"' in form

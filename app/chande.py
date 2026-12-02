@@ -31,6 +31,7 @@ CHANDE_SYMBOLS = {
     "matic": "MATIC",
     "usd": "USD",
     "eur": "EUR",
+    "usdt": "USDT",
 }
 
 

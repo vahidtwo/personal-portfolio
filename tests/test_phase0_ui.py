@@ -273,7 +273,7 @@ def test_mcp_box_in_collapsed_advanced_section_and_actions_work(client, no_netwo
     m = re.search(r'<details class="v2-adv" id="advanced">(.*?)</details>', html, re.S)
     assert m, "advanced section must be a collapsed <details> for every user"
     box = m.group(1)
-    assert "<summary>پیشرفته: توکن MCP</summary>" in box  # settings v2: inside «اپ و اتصال‌ها»
+    assert "<summary>پیشرفته: توکن MCP" in box and "rtl-arrow-open" in box and "</summary>" in box
     assert "دستیار هوش مصنوعی را فقط‌خواندنی" in box and "http://testserver/mcp" in box
     assert 'action="/profile/mcp-token"' in box and "ساخت توکن" in box and "هنوز توکنی نساخته‌اید." in box
     # only the «خروج» card follows the «اپ و اتصال‌ها» section

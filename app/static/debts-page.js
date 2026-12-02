@@ -218,6 +218,8 @@
           return;
         }
         mine.forEach(function (el, i) { el.innerHTML = nums[i].innerHTML; });
+        applyHist();
+        armBanner();
         if (W.Amounts) W.Amounts.refresh(URL_);
         var reveal = $('[data-salary-reveal][aria-pressed="false"]');
         if (reveal) reveal.click(); // مانده changed: mask again (privacy.js re-fetches on the next tap)
@@ -230,6 +232,53 @@
       .then(function () { clearTimeout(loadTimer); setLoading(false); });
   }
   W.DebtsRefresh = refresh;
+
+  var histState = {};
+  function applyHist() {
+    $$("[data-dv-hist]").forEach(function (box) {
+      var st = histState[box.getAttribute("data-dv-hist")] || {};
+      var toggle = $("[data-dv-hist-toggle]", box), body = $("[data-dv-hist-body]", box), all = $("[data-dv-hist-all]", box);
+      toggle.setAttribute("aria-expanded", st.open ? "true" : "false");
+      body.hidden = !st.open;
+      $$("[data-dv-hist-extra]", box).forEach(function (li) { li.hidden = !st.all; });
+      if (all) all.hidden = !!st.all;
+    });
+  }
+  function setHist(id, patch) {
+    var st = histState[id] || {};
+    Object.keys(patch).forEach(function (k) { st[k] = patch[k]; });
+    histState[id] = st;
+    applyHist();
+  }
+  function focusHist(id) {
+    var t = $('[data-dv-hist="' + id + '"] [data-dv-hist-toggle]');
+    if (t) t.focus();
+  }
+
+  var bannerTimer = null;
+  function armBanner() {
+    if (bannerTimer) { clearTimeout(bannerTimer); bannerTimer = null; }
+    $$("body > [data-dv-banner]").forEach(function (old) { old.parentNode.removeChild(old); });
+    var el = $("[data-dv-banner]");
+    if (!el) return;
+    document.body.appendChild(el); // the cards blur their backdrop, which would pin a fixed toast inside the card
+    var debtId = el.getAttribute("data-dv-banner-debt");
+    setHist(debtId, { open: true });
+    var ring = $("[data-p6-ring]", el);
+    var reduced = W.matchMedia && W.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (ring && !reduced) {
+      ring.style.transition = "stroke-dashoffset 8s linear";
+      requestAnimationFrame(function () { ring.style.strokeDashoffset = "69.12"; });
+    }
+    var undo = $("[data-dv-banner-undo]", el);
+    if (undo) undo.focus();
+    bannerTimer = setTimeout(function () {
+      bannerTimer = null;
+      var returnFocus = el.contains(document.activeElement);
+      if (el.parentNode) el.parentNode.removeChild(el);
+      if (returnFocus) focusHist(debtId);
+    }, 8000);
+  }
 
   function postForm(form, accept) {
     return fetch(form.action, { method: "POST", body: new FormData(form), credentials: "same-origin", headers: { Accept: accept || "application/json" } });
@@ -360,13 +409,28 @@
       var btn = $("button[type=submit]", form);
       if (btn) btn.setAttribute("aria-disabled", "true");
       var unpaidId = form.getAttribute("data-dv-expense-unpaid");
+      var histFocus = form.getAttribute("data-dv-focus-hist");
       postForm(form).then(function (r) {
+        if (r.status === 409 && form.matches("[data-dv-undo-form]")) return r.json().then(function (body) { return { conflict: body && body.error }; });
         if (!r.ok) throw new Error("action");
+        return {};
+      }).then(function (res) {
         if (openSheet) { openSheet.hidden = true; scrim.hidden = true; openSheet = null; document.documentElement.classList.remove("dv-locked"); }
         closeMenu();
         if (unpaidId && toastEl && toastEl.getAttribute("data-dv-expense-toast") === unpaidId) clearToast();
         return refresh().then(function () {
+          if (res.conflict) {
+            var flash = $('[data-dv-swap="flash"]');
+            if (flash) {
+              var warn = document.createElement("p");
+              warn.className = "toast toast-warn";
+              warn.setAttribute("role", "status");
+              warn.textContent = res.conflict;
+              flash.appendChild(warn);
+            }
+          }
           if (unpaidId) focusExpenseRow(unpaidId, true);
+          if (histFocus) focusHist(histFocus);
         });
       }).catch(function () { $("[data-dv-loadfail]").hidden = false; })
         .then(function () { if (btn) btn.removeAttribute("aria-disabled"); });
@@ -410,6 +474,18 @@
       var hint = $("[data-dv-del-hint]", sheet); hint.textContent = t.getAttribute("data-hint"); hint.hidden = !t.getAttribute("data-hint");
       $("[data-dv-del-form]", sheet).action = t.getAttribute("data-action");
       show(sheet, btnRow ? $("[data-dv-dots]", btnRow) : t);
+    } else if (t.matches("[data-dv-hist-toggle]")) {
+      var hid = t.closest("[data-dv-hist]").getAttribute("data-dv-hist");
+      setHist(hid, { open: t.getAttribute("aria-expanded") !== "true" });
+    } else if (t.matches("[data-dv-hist-all]")) {
+      setHist(t.closest("[data-dv-hist]").getAttribute("data-dv-hist"), { all: true });
+    } else if (t.matches("[data-dv-undo-pay]")) {
+      var usheet = $('[data-dv-sheet="undo"]'), uform = $("[data-dv-undo-form]", usheet);
+      $("[data-dv-undo-body]", usheet).textContent = t.getAttribute("data-body");
+      uform.action = t.getAttribute("data-action");
+      uform.elements.payment_id.value = t.getAttribute("data-payment");
+      uform.setAttribute("data-dv-focus-hist", t.closest("[data-dv-hist]").getAttribute("data-dv-hist"));
+      show(usheet, t);
     } else if (t.matches("[data-dv-retry]")) {
       refresh();
     }
@@ -455,6 +531,8 @@
     document.addEventListener("amounts:filled", fitTiles);
     W.addEventListener("resize", fitTiles);
     fitTiles();
+    applyHist();
+    armBanner();
     var open = page.getAttribute("data-dv-open");
     if (open) {
       var sheet = $('[data-dv-sheet="' + open + '"]');

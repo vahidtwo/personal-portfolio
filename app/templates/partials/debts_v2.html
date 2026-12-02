@@ -1,6 +1,56 @@
 {# Debts v2 (/profile?tab=debts). Context: `dv` from app.debts.debts_page. privacy.js hooks unchanged. #}
 {% set e = dv.debt_errors %}{% set xe = dv.expense_errors %}
 {% set plus %}<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>{% endset %}
+{% macro remind_chip(r) -%}
+<span class="dv-remind{% if r.reminder_off %} is-off{% endif %}">{% if r.reminder_off %}<svg class="dv-bell" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M8.7 3.9A6 6 0 0 1 18 8c0 2.2.4 3.8 1 5.2M17 17H3s3-2 3-9a6 6 0 0 1 1.1-3.4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M10 21a2 2 0 0 0 4 0M3 3l18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>{% else %}<svg class="dv-bell" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M10 21a2 2 0 0 0 4 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>{% endif %}{{ r.reminder_chip }}</span>
+{%- endmacro %}
+{% macro history_block(r) -%}
+{% set h = r.history %}{% set hid = "dv-hist-" ~ r.id %}
+          <div class="p6-hist" data-dv-hist="{{ r.id }}">
+            <button type="button" class="p6-hist-t" aria-expanded="false" aria-controls="{{ hid }}" data-dv-hist-toggle><span>سابقهٔ پرداخت ({{ h.count_label }})</span><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+            <div id="{{ hid }}" hidden data-dv-hist-body>
+              {% if h.payments %}
+              <ol aria-label="سابقهٔ پرداخت {{ r.display_title }}، جدیدترین اول">
+                {% for p in h.payments %}
+                <li{% if p.just_paid %} class="p6-new"{% endif %}{% if loop.index > 6 %} hidden data-dv-hist-extra{% endif %}><b>{{ p.period_label }}</b><span class="dot" aria-hidden="true">·</span><span class="amt"><bdi dir="ltr" class="num mask-sm" data-mask="portfolio" data-amount style="unicode-bidi:isolate">{{ amt("debt-pay-" ~ p.id, p.amount_label) }}</bdi> تومان</span><span class="dot d2" aria-hidden="true">·</span><span class="when">{{ p.paid_on_jalali }}</span>{% if p.can_undo %}<button type="button" class="p6-undo-row" data-dv-undo-pay data-action="/profile/debts/{{ r.id }}/unpaid" data-payment="{{ p.id }}" data-title="{{ r.display_title }}" data-body="{{ p.period_label }} از سابقه برداشته می‌شود و به مانده برمی‌گردد." aria-label="بازگرداندن {{ p.period_label }} {{ r.display_title }}">بازگرداندن</button>{% endif %}</li>
+                {% endfor %}
+              </ol>
+              {% if h.has_more %}<button type="button" class="p6-all" data-dv-hist-all>نمایش همه</button>{% endif %}
+              {% else %}
+              <p class="p6-hist-empty">هنوز پرداختی ثبت نشده.</p>
+              {% endif %}
+              {% if h.note_before %}<p class="p6-hist-note">{{ h.note_before }}</p>{% endif %}
+            </div>
+          </div>
+{%- endmacro %}
+{% macro loan_row(r) -%}
+        <li class="dv-row{% if not r.active %} done{% endif %}" data-dv-row="{{ r.id }}">
+          <div class="t"><b>{{ r.display_title }}</b><small>{% if r.active %}{{ r.months_label }} قسط مانده، تا {{ r.end_label }}{% else %}همهٔ قسط‌ها پرداخت شده{% endif %}</small></div>
+          <div class="a"><b class="num mask-sm" data-mask="portfolio" data-amount><bdi>{{ amt("debt-monthly-" ~ r.id, r.monthly_label) }}</bdi></b><small>تومان در ماه</small></div>
+          <button type="button" class="dv-dots" aria-haspopup="menu" aria-expanded="false" aria-label="گزینه‌های {{ r.display_title }}" data-dv-dots>
+            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="5" cy="12" r="1.8" fill="currentColor"/><circle cx="12" cy="12" r="1.8" fill="currentColor"/><circle cx="19" cy="12" r="1.8" fill="currentColor"/></svg></button>
+          <div class="dv-meta">
+            {% if r.overdue %}<span class="dv-badge late">{{ r.overdue_label }}، {{ r.missed | string | fa }} قسط عقب</span>{% endif %}
+            {% if r.badge %}<span class="dv-badge {{ r.badge }}">{{ r.badge_label }}</span>{% endif %}
+            {% if r.active %}<span class="dv-due-line"><span>قسط بعدی: <b>{{ r.next_short }}</b></span>{{ remind_chip(r) }}</span><span>جمع مانده: <b class="num mask-sm" data-mask="portfolio" data-amount>{{ amt("debt-total-" ~ r.id, r.total_label) }}</b> تومان</span>{% else %}<span class="dv-badge paid" data-dv-settled>تسویه شد</span><span>از جمع‌ها بیرون است</span>{{ remind_chip(r) }}{% endif %}
+          </div>
+          {{ history_block(r) }}
+          <div class="dv-menu" role="menu" aria-label="گزینه‌های {{ r.display_title }}" hidden data-dv-menu>
+            <a role="menuitem" href="/profile?tab=debts&edit={{ r.id }}" data-dv-edit="debt" data-id="{{ r.id }}"
+              {{ amt_attrs(("data-form", "debt-form-" ~ r.id, {"title": r.title, "monthly_toman": r.monthly_raw, "months_left": r.months_raw, "due_year": r.due_year, "due_month": r.due_month, "due_day": r.due_day, "reminder_days_before": r.reminder_days_before, "orig": r.monthly_orig})) }}>ویرایش</a>
+            {% if r.active %}
+            <form method="post" action="/profile/debts/{{ r.id }}/paid" data-dv-action>
+              <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="expect" value="{{ r.months_left }}">
+              <button type="submit" role="menuitem">پرداخت شد، یک قسط کم کن</button>
+            </form>
+            {% endif %}
+            <button type="button" role="menuitem" class="d" data-dv-del data-action="/profile/debts/{{ r.id }}/delete"
+                    data-title="{{ r.display_title }}" data-body="{% if r.active %}{{ r.months_label }} قسط {monthly} تومانی، جمعاً {total} تومان، از فهرست و از جمع بدهی برداشته می‌شود. حذف برگشت ندارد.{% else %}از فهرست برداشته می‌شود. حذف برگشت ندارد.{% endif %}"
+                    data-body-masked="{% if r.active %}{{ r.months_label }} قسط باقی‌مانده از فهرست و از جمع بدهی برداشته می‌شود. حذف برگشت ندارد.{% else %}از فهرست برداشته می‌شود. حذف برگشت ندارد.{% endif %}"
+                    data-hint="{% if r.active %}اگر فقط یک قسط پرداخت کرده‌اید، «پرداخت شد» را بزنید.{% endif %}">حذف…</button>
+          </div>
+        </li>
+{%- endmacro %}
 <style>
   /* load failed: tiles read «—» without a unit, and the next-due strip is hidden (review #24) */
   .dv-page [data-dv-loadfail]:not([hidden]) ~ .dv-grid :is(.dv-unit,[data-dv-swap="next"]){display:none}
@@ -11,11 +61,12 @@
   <div data-dv-swap="flash">
     {% if flash %}<p class="toast {% if flash_error %}toast-warn{% else %}toast-ok{% endif %}" role="status">{{ flash }}</p>{% endif %}
     {% if dv.banner %}
-    <div class="dv-banner" role="status" data-dv-banner>
+    <div class="p6-toast" role="status" aria-live="polite" data-dv-banner data-dv-banner-debt="{{ dv.banner.id }}">
+      <svg class="p6-timer" viewBox="0 0 28 28" aria-hidden="true"><circle cx="14" cy="14" r="11" fill="none" stroke="currentColor" stroke-opacity=".25" stroke-width="2.5"/><circle data-p6-ring cx="14" cy="14" r="11" fill="none" stroke="currentColor" stroke-width="2.5" stroke-dasharray="69.12" stroke-dashoffset="0" transform="rotate(-90 14 14)" stroke-linecap="round"/></svg>
       <span>یک قسط از «{{ dv.banner.title }}» کم شد. قسط بعدی به ماه بعد رفت.</span>
-      <form method="post" action="/profile/debts/{{ dv.banner.id }}/unpaid" data-dv-action>
-        <input type="hidden" name="csrf" value="{{ csrf }}">
-        <button type="submit" class="btn btn-ghost">برگردان</button>
+      <form method="post" action="/profile/debts/{{ dv.banner.id }}/unpaid" data-dv-action style="display:contents">
+        <input type="hidden" name="csrf" value="{{ csrf }}">{% if dv.banner.payment_id %}<input type="hidden" name="payment_id" value="{{ dv.banner.payment_id }}">{% endif %}
+        <button type="submit" data-dv-banner-undo>بازگرداندن</button>
       </form>
     </div>
     {% endif %}
@@ -60,35 +111,17 @@
       {% if dv.has_debts %}
       <p class="dv-cdesc">به ترتیب نزدیک‌ترین قسط.</p>
       <p class="dv-sumrow lead" data-month-total-row><span>جمع اقساط این ماه</span><b class="num"><bdi class="mask-sm" data-mask="portfolio" data-amount data-month-total>{{ amt("installments-month", dv.month_total_label) }}</bdi> تومان</b></p>
+      {% if dv.active_rows %}
       <ul class="dv-rows" aria-label="وام و قسط">
-        {% for r in dv.rows %}
-        <li class="dv-row{% if not r.active %} done{% endif %}" data-dv-row="{{ r.id }}">
-          <div class="t"><b>{{ r.display_title }}</b><small>{% if r.active %}{{ r.months_label }} قسط مانده، تا {{ r.end_label }}{% else %}همهٔ قسط‌ها پرداخت شده{% endif %}</small></div>
-          <div class="a"><b class="num mask-sm" data-mask="portfolio" data-amount><bdi>{{ amt("debt-monthly-" ~ r.id, r.monthly_label) }}</bdi></b><small>تومان در ماه</small></div>
-          <button type="button" class="dv-dots" aria-haspopup="menu" aria-expanded="false" aria-label="گزینه‌های {{ r.display_title }}" data-dv-dots>
-            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="5" cy="12" r="1.8" fill="currentColor"/><circle cx="12" cy="12" r="1.8" fill="currentColor"/><circle cx="19" cy="12" r="1.8" fill="currentColor"/></svg></button>
-          <div class="dv-meta">
-            {% if r.overdue %}<span class="dv-badge late">{{ r.overdue_label }}، {{ r.missed | string | fa }} قسط عقب</span>{% endif %}
-            {% if r.badge %}<span class="dv-badge {{ r.badge }}">{{ r.badge_label }}</span>{% endif %}
-            {% if r.active %}<span>قسط بعدی: <b>{{ r.next_short }}</b></span><span>جمع مانده: <b class="num mask-sm" data-mask="portfolio" data-amount>{{ amt("debt-total-" ~ r.id, r.total_label) }}</b> تومان</span>{% else %}<span class="dv-badge paid" data-dv-settled>تسویه شد</span><span>از جمع‌ها بیرون است</span>{% endif %}
-          </div>
-          <div class="dv-menu" role="menu" aria-label="گزینه‌های {{ r.display_title }}" hidden data-dv-menu>
-            <a role="menuitem" href="/profile?tab=debts&edit={{ r.id }}" data-dv-edit="debt" data-id="{{ r.id }}"
-              {{ amt_attrs(("data-form", "debt-form-" ~ r.id, {"title": r.title, "monthly_toman": r.monthly_raw, "months_left": r.months_raw, "due_year": r.due_year, "due_month": r.due_month, "due_day": r.due_day, "reminder_days_before": r.reminder_days_before, "orig": r.monthly_orig})) }}>ویرایش</a>
-            {% if r.active %}
-            <form method="post" action="/profile/debts/{{ r.id }}/paid" data-dv-action>
-              <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="expect" value="{{ r.months_left }}">
-              <button type="submit" role="menuitem">پرداخت شد، یک قسط کم کن</button>
-            </form>
-            {% endif %}
-            <button type="button" role="menuitem" class="d" data-dv-del data-action="/profile/debts/{{ r.id }}/delete"
-                    data-title="{{ r.display_title }}" data-body="{% if r.active %}{{ r.months_label }} قسط {monthly} تومانی، جمعاً {total} تومان، از فهرست و از جمع بدهی برداشته می‌شود. حذف برگشت ندارد.{% else %}از فهرست برداشته می‌شود. حذف برگشت ندارد.{% endif %}"
-                    data-body-masked="{% if r.active %}{{ r.months_label }} قسط باقی‌مانده از فهرست و از جمع بدهی برداشته می‌شود. حذف برگشت ندارد.{% else %}از فهرست برداشته می‌شود. حذف برگشت ندارد.{% endif %}"
-                    data-hint="{% if r.active %}اگر فقط یک قسط پرداخت کرده‌اید، «پرداخت شد» را بزنید.{% endif %}">حذف…</button>
-          </div>
-        </li>
-        {% endfor %}
+        {% for r in dv.active_rows %}{{ loan_row(r) }}{% endfor %}
       </ul>
+      {% endif %}
+      {% if dv.settled_rows %}
+      <h3 class="dv-group-h">تسویه‌شده</h3>
+      <ul class="dv-rows" aria-label="تسویه‌شده">
+        {% for r in dv.settled_rows %}{{ loan_row(r) }}{% endfor %}
+      </ul>
+      {% endif %}
       <p class="dv-sumrow"><span>جمع بدهی مانده</span><b class="num"><bdi class="mask-sm" data-mask="portfolio" data-amount>{{ amt("debts", dv.total_label) }}</bdi> تومان</b></p>
       {% else %}
       <div class="dv-empty">
@@ -214,6 +247,19 @@
       <div class="form-actions span-2">
         <button type="button" class="btn btn-ghost" data-dv-close>انصراف</button>
         <button type="submit" class="btn btn-primary" data-dv-submit data-label-add="افزودن هزینه" data-label-edit="ذخیرهٔ تغییرات">{% if dv.editing_expense_id %}ذخیرهٔ تغییرات{% else %}افزودن هزینه{% endif %}</button>
+      </div>
+    </form>
+  </section>
+
+  <section class="dv-sheet dv-confirm" role="alertdialog" aria-modal="true" aria-labelledby="dv-undo-title" aria-describedby="dv-undo-body" data-dv-sheet="undo" hidden>
+    <h2 id="dv-undo-title">بازگرداندن این پرداخت؟</h2>
+    <p id="dv-undo-body" data-dv-undo-body></p>
+    <form method="post" action="" data-dv-undo-form data-dv-action>
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="hidden" name="payment_id" value="">
+      <div class="form-actions">
+        <button type="button" class="btn btn-ghost" data-dv-close data-dv-initial>انصراف</button>
+        <button type="submit" class="btn btn-primary">بازگرداندن</button>
       </div>
     </form>
   </section>

@@ -39,6 +39,23 @@ REMINDER_OPTIONS = (("-1", "خاموش"), ("0", "همان روز"), ("1", "۱ ر
 def reminder_value(debt) -> str:
     value = getattr(debt, "reminder_days_before", None)
     return "1" if value is None else str(int(value))
+
+
+def reminder_master_on(user) -> bool:
+    return getattr(user, "loan_reminders_enabled", True) is not False
+
+
+def reminder_chip_text(debt, *, master_on: bool = True) -> tuple[str, bool]:
+    """Exact B7.3 card copy: (label, is_off). NULL is the default «۱ روز قبل»."""
+    if master_on is False:
+        return "یادآوری خاموش", True
+    value = reminder_value(debt)
+    if value == "-1":
+        return "یادآوری خاموش", True
+    labels = dict(REMINDER_OPTIONS)
+    return f"یادآوری: {labels.get(value, '۱ روز قبل')}", False
+
+
 EMPTY_EXPENSE_FORM = {"title": "", "amount_toman": "", "due_day": ""}
 
 
@@ -61,7 +78,7 @@ def _edit_date(debt) -> jdatetime.date | None:
         return None
 
 
-def debt_rows(debts: list[Debt], today: jdatetime.date | None = None) -> tuple[list[dict], Decimal, str]:
+def debt_rows(debts: list[Debt], today: jdatetime.date | None = None, *, master_on: bool = True) -> tuple[list[dict], Decimal, str]:
     """(rows sorted by nearest instalment, remaining total of ACTIVE debts, soonest date label).
 
     Debts with months_left == 0 are listed last and excluded from the total.
@@ -78,6 +95,7 @@ def debt_rows(debts: list[Debt], today: jdatetime.date | None = None) -> tuple[l
         late = bool(nxt and nxt < today)
         kind, badge_label = (None, None) if late else ds.badge(months)
         title = (debt.title or "").strip()
+        chip, chip_off = reminder_chip_text(debt, master_on=master_on)
         rows.append(
             {
                 "id": debt.id,
@@ -105,6 +123,8 @@ def debt_rows(debts: list[Debt], today: jdatetime.date | None = None) -> tuple[l
                 "missed": ds.missed_count(debt, today),
                 "badge": kind,
                 "badge_label": badge_label,
+                "reminder_chip": chip,
+                "reminder_off": chip_off,
             }
         )
     nearest = ds.soonest(debts, today)
@@ -161,6 +181,42 @@ def expense_rows(items: list[MonthlyExpense], today: jdatetime.date | None = Non
     return rows
 
 
+HISTORY_VISIBLE = 6
+
+
+def _history_by_debt(db: Session, user: User, debts: list[Debt], today: jdatetime.date, just_paid_id: int | None = None) -> dict[int, dict]:
+    """Per-loan payment history for the page: newest first, the newest row flagged when it can still be undone."""
+    by_id = {int(d.id): d for d in debts}
+    out = {debt_id: {"payments": [], "count": 0, "note_before": _note_before_for(debt)} for debt_id, debt in by_id.items()}
+    if not by_id:
+        return out
+    rows = (
+        db.query(DebtPayment)
+        .filter(DebtPayment.user_id == user.id, DebtPayment.debt_id.in_(list(by_id)))
+        .order_by(DebtPayment.id.desc())
+        .all()
+    )
+    for row in rows:
+        bucket = out[int(row.debt_id)]
+        debt = by_id[int(row.debt_id)]
+        month = JALALI_MONTHS[int(row.period_jm) - 1]
+        newest = not bucket["payments"]
+        bucket["payments"].append({
+            "id": int(row.id),
+            "period_label": f"قسط {month}",
+            "month": month,
+            "amount_label": format_toman(Decimal(row.amount_toman)),
+            "paid_on_jalali": _format_paid_on_jalali(row.paid_on),
+            "can_undo": newest and _same_jalali_month(row.paid_on, today) and _payment_matches_debt_after(debt, row),
+            "just_paid": just_paid_id is not None and int(row.id) == just_paid_id,
+        })
+    for bucket in out.values():
+        bucket["count"] = len(bucket["payments"])
+        bucket["count_label"] = persian_digits(str(bucket["count"]))
+        bucket["has_more"] = bucket["count"] > HISTORY_VISIBLE
+    return out
+
+
 def debts_page(
     db: Session,
     user: User,
@@ -177,7 +233,7 @@ def debts_page(
     today = tehran_today()
     debts = db.query(Debt).filter(Debt.user_id == user.id, Debt.deleted_at.is_(None)).all()
     items = db.query(MonthlyExpense).filter(MonthlyExpense.user_id == user.id).all()
-    rows, total, _ = debt_rows(debts, today)
+    rows, total, _ = debt_rows(debts, today, master_on=reminder_master_on(user))
     exp_rows = expense_rows(items, today)
     installment, installment_overdue = ds.month_due(debts, today)
     expense_total = sum((Decimal(i.amount_toman) for i in items), Decimal("0"))
@@ -190,15 +246,21 @@ def debts_page(
     undo = request.session.get("debt_undo") if hasattr(request, "session") else None
     banner = None
     if undo and undo.get("show"):
-        banner = {"id": undo["id"], "title": undo.get("title") or "قسط", "expect": undo["after"][0]}
+        banner = {"id": undo["id"], "title": undo.get("title") or "قسط", "expect": undo["after"][0],
+                  "payment_id": undo.get("payment_id")}
         undo["show"] = False
         request.session["debt_undo"] = undo
+    history = _history_by_debt(db, user, debts, today, banner["payment_id"] if banner else None)
+    for r in rows:
+        r["history"] = history.get(r["id"]) or {"payments": [], "count": 0, "count_label": "۰", "has_more": False, "note_before": None}
     nearest = ds.soonest(debts, today)
     errs = debt_errors or expense_errors or {}
     return {
         "rows": rows,
         "expenses": exp_rows,
         "has_debts": bool(rows),
+        "active_rows": [r for r in rows if r["active"]],
+        "settled_rows": [r for r in rows if not r["active"]],
         "has_expenses": bool(exp_rows),
         "active_count": sum(1 for r in rows if r["active"]),
         "total_label": format_toman(total),
@@ -318,8 +380,8 @@ def _owned_debt(db, user, debt_id) -> Debt | None:
 def _not_found(request, message="بدهی پیدا نشد."):
     if wants_json(request):
         return JSONResponse({"ok": False, "error": message, "fields": {}}, status_code=404)
-    flash(request, message, error=True)
-    return RedirectResponse(DEBTS_URL, status_code=303)
+    from app.errors import html_error_response
+    return html_error_response(request, 404)
 
 
 @router.post("/profile/debts")
@@ -498,7 +560,7 @@ async def profile_debt_paid(
     title = (debt.title or "").strip() or "قسط"
     request.session["debt_undo"] = {
         "id": debt.id, "title": title, "before": before, "after": _state(debt),
-        "last_paid_on": previous_paid, "show": True,
+        "last_paid_on": previous_paid, "show": True, "payment_id": payment.id,
     }
     if wants_json(request):
         return JSONResponse({"ok": True, "redirect": DEBTS_URL, "payment_id": payment.id})

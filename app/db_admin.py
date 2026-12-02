@@ -8,7 +8,7 @@ from decimal import Decimal
 from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, Request
-from fastapi.responses import PlainTextResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, RedirectResponse
 from sqlalchemy.orm import Session
 from starlette.datastructures import FormData
 
@@ -65,13 +65,14 @@ def _require_admin(request: Request, db: Session) -> User | RedirectResponse:
     return user
 
 
-def _require_admin_write(request: Request, db: Session) -> User | RedirectResponse | PlainTextResponse:
+def _require_admin_write(request: Request, db: Session) -> User | RedirectResponse | HTMLResponse:
     """Writes: signed out -> login; signed in without admin rights -> 403."""
     user = get_authenticated_user(request, db)
     if user is None:
         return redirect_to_login(request)
     if not is_admin(user):
-        return PlainTextResponse("forbidden", status_code=403)
+        from app.errors import html_error_response
+        return html_error_response(request, 403)
     return user
 
 

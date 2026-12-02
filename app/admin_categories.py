@@ -11,7 +11,7 @@ import hashlib
 import json
 
 from fastapi import APIRouter, Depends, HTTPException, Request
-from fastapi.responses import JSONResponse, PlainTextResponse
+from fastapi.responses import JSONResponse
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
@@ -58,7 +58,8 @@ def _admin(request: Request, db: Session):
     if not is_admin(user):
         if _wants_json(request):
             return JSONResponse({"ok": False, "error": "forbidden"}, status_code=403, headers=NO_STORE)
-        return PlainTextResponse("forbidden", status_code=403)
+        from app.errors import html_error_response
+        return html_error_response(request, 403)
     return user
 
 

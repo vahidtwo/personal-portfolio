@@ -482,10 +482,10 @@ def _save_daily_spend(
     else:
         item = db.get(DailySpend, spend_id)
         if item is None or item.user_id != user.id:
-            flash(request, "خرج پیدا نشد.", error=True)
             if wants_json:
                 return JSONResponse({"ok": False, "error": "خرج پیدا نشد.", "redirect": "/dashboard?tab=daily"}, status_code=404)
-            return RedirectResponse("/dashboard?tab=daily", status_code=303)
+            from app.errors import html_error_response
+            return html_error_response(request, 404)
         item.category_id = child.id
         item.amount_toman = amount
         item.spent_on = spent.togregorian()
@@ -597,11 +597,13 @@ async def profile_delete_spend(
         return redirect_to_login(request)
     item = db.get(DailySpend, spend_id)
     if item is None or item.user_id != user.id:
-        flash(request, "خرج پیدا نشد.", error=True)
-    else:
-        db.delete(item)
-        db.commit()
-        flash(request, "خرج روزانه حذف شد.")
+        if "application/json" in request.headers.get("accept", ""):
+            return JSONResponse({"ok": False, "error": "خرج پیدا نشد.", "redirect": "/dashboard?tab=daily"}, status_code=404)
+        from app.errors import html_error_response
+        return html_error_response(request, 404)
+    db.delete(item)
+    db.commit()
+    flash(request, "خرج روزانه حذف شد.")
     target = f"/dashboard?tab=daily&jy={jy}&jm={jm}"
     if page.isdigit() and int(page) > 1:
         target += f"&page={int(page)}"

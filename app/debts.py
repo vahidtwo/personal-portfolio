@@ -318,8 +318,8 @@ def _owned_debt(db, user, debt_id) -> Debt | None:
 def _not_found(request, message="بدهی پیدا نشد."):
     if wants_json(request):
         return JSONResponse({"ok": False, "error": message, "fields": {}}, status_code=404)
-    flash(request, message, error=True)
-    return RedirectResponse(DEBTS_URL, status_code=303)
+    from app.errors import html_error_response
+    return html_error_response(request, 404)
 
 
 @router.post("/profile/debts")

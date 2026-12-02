@@ -153,6 +153,10 @@ def get_authenticated_user(request: Request, db: Session) -> User | None:
     if user is None:
         invalidate_session(request)
         return None
+    if user.close_requested_at is not None:
+        # Closed accounts have no live sessions: every device that still holds a cookie is signed out here.
+        invalidate_session(request)
+        return None
     return user
 
 

@@ -13,6 +13,7 @@
 {% block scripts %}
 <script src="/static/number-format.js?v={{ static_v }}" defer></script>
 <script src="/static/amount-input.js?v={{ static_v }}" defer></script>
+{% if tab != "debts" %}<script src="/static/account-data.js?v={{ static_v }}" defer></script>{% endif %}
 {% if tab == "debts" %}<script src="/static/debts-page.js?v={{ static_v }}" defer></script>{% else %}<script src="/static/settings-page.js?v={{ static_v }}" defer></script>{% endif %}
 <script>
   const copyConfig = document.getElementById("mcp-copy-config");

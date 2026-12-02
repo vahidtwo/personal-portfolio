@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}حساب در صف حذف است، دارایی‌تو{% endblock %}
+{% block content %}
+<section class="v2-card p6-solo" aria-labelledby="restore-h">
+  <h1 id="restore-h">حساب در صف حذف است</h1>
+  <p>حساب <bdi dir="ltr">{{ closed_username }}</bdi> حذف شده است. {{ days_left_fa }} روز تا حذف همیشگی باقی مانده و هنوز می‌توانید برگردانیدش.</p>
+  <form method="post" action="/auth/restore-account">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <button type="submit" class="btn btn-primary">بازگرداندن حساب</button>
+  </form>
+  <form method="post" action="/logout">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <button type="submit" class="btn v2-ghost">خروج</button>
+  </form>
+</section>
+{% endblock %}

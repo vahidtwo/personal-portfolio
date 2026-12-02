@@ -11,6 +11,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
+from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.sessions import SessionMiddleware
 
 from app.session_marker import SessionMarkerMiddleware
@@ -51,6 +52,7 @@ from app.push_routes import router as push_router
 from app.pwa import router as pwa_router
 from app.scheduler import start_hourly_scheduler, start_nightly_backup, stop_hourly_scheduler
 from app.spends import router as spends_router
+from app.errors import http_exception_handler, unhandled_exception_handler
 from app.web import BASE_DIR
 
 logging.basicConfig(level=logging.INFO)
@@ -130,6 +132,8 @@ if HTTPS_ONLY:
     # Outside the session middlewares: plain http is redirected before a session or cookie is touched.
     app.add_middleware(HttpsRedirectMiddleware, hsts_max_age=HSTS_MAX_AGE)
 app.mount("/static", StaticFiles(directory=str(BASE_DIR / "static")), name="static")
+app.add_exception_handler(StarletteHTTPException, http_exception_handler)
+app.add_exception_handler(Exception, unhandled_exception_handler)
 
 
 # Pages with a form the user types into. They get "no-cache" instead of "no-store" so Back/Forward

@@ -565,10 +565,10 @@ def _save_daily_spend(
     else:
         item = db.get(DailySpend, spend_id)
         if item is None or item.user_id != user.id or item.deleted_at is not None:
-            flash(request, "خرج پیدا نشد.", error=True)
             if wants_json:
                 return JSONResponse({"ok": False, "error": "خرج پیدا نشد.", "redirect": "/dashboard?tab=daily"}, status_code=404)
-            return RedirectResponse("/dashboard?tab=daily", status_code=303)
+            from app.errors import html_error_response
+            return html_error_response(request, 404)
         item.category_id = child.id
         item.amount_toman = amount
         item.spent_on = spent.togregorian()
@@ -702,7 +702,8 @@ async def profile_delete_spend(
     if item is None or item.user_id != user.id or item.deleted_at is not None:
         if wants_json:
             return JSONResponse({"ok": False, "error": "not_found"}, status_code=404, headers=_NO_STORE)
-        flash(request, "خرج پیدا نشد.", error=True)
+        from app.errors import html_error_response
+        return html_error_response(request, 404)
     else:
         item.deleted_at = utcnow()
         db.commit()

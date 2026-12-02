@@ -39,6 +39,23 @@ REMINDER_OPTIONS = (("-1", "خاموش"), ("0", "همان روز"), ("1", "۱ ر
 def reminder_value(debt) -> str:
     value = getattr(debt, "reminder_days_before", None)
     return "1" if value is None else str(int(value))
+
+
+def reminder_master_on(user) -> bool:
+    return getattr(user, "loan_reminders_enabled", True) is not False
+
+
+def reminder_chip_text(debt, *, master_on: bool = True) -> tuple[str, bool]:
+    """Exact B7.3 card copy: (label, is_off). NULL is the default «۱ روز قبل»."""
+    if master_on is False:
+        return "یادآوری خاموش", True
+    value = reminder_value(debt)
+    if value == "-1":
+        return "یادآوری خاموش", True
+    labels = dict(REMINDER_OPTIONS)
+    return f"یادآوری: {labels.get(value, '۱ روز قبل')}", False
+
+
 EMPTY_EXPENSE_FORM = {"title": "", "amount_toman": "", "due_day": ""}
 
 
@@ -61,7 +78,7 @@ def _edit_date(debt) -> jdatetime.date | None:
         return None
 
 
-def debt_rows(debts: list[Debt], today: jdatetime.date | None = None) -> tuple[list[dict], Decimal, str]:
+def debt_rows(debts: list[Debt], today: jdatetime.date | None = None, *, master_on: bool = True) -> tuple[list[dict], Decimal, str]:
     """(rows sorted by nearest instalment, remaining total of ACTIVE debts, soonest date label).
 
     Debts with months_left == 0 are listed last and excluded from the total.
@@ -78,6 +95,7 @@ def debt_rows(debts: list[Debt], today: jdatetime.date | None = None) -> tuple[l
         late = bool(nxt and nxt < today)
         kind, badge_label = (None, None) if late else ds.badge(months)
         title = (debt.title or "").strip()
+        chip, chip_off = reminder_chip_text(debt, master_on=master_on)
         rows.append(
             {
                 "id": debt.id,
@@ -105,6 +123,8 @@ def debt_rows(debts: list[Debt], today: jdatetime.date | None = None) -> tuple[l
                 "missed": ds.missed_count(debt, today),
                 "badge": kind,
                 "badge_label": badge_label,
+                "reminder_chip": chip,
+                "reminder_off": chip_off,
             }
         )
     nearest = ds.soonest(debts, today)
@@ -177,7 +197,7 @@ def debts_page(
     today = tehran_today()
     debts = db.query(Debt).filter(Debt.user_id == user.id, Debt.deleted_at.is_(None)).all()
     items = db.query(MonthlyExpense).filter(MonthlyExpense.user_id == user.id).all()
-    rows, total, _ = debt_rows(debts, today)
+    rows, total, _ = debt_rows(debts, today, master_on=reminder_master_on(user))
     exp_rows = expense_rows(items, today)
     installment, installment_overdue = ds.month_due(debts, today)
     expense_total = sum((Decimal(i.amount_toman) for i in items), Decimal("0"))
@@ -318,8 +338,8 @@ def _owned_debt(db, user, debt_id) -> Debt | None:
 def _not_found(request, message="بدهی پیدا نشد."):
     if wants_json(request):
         return JSONResponse({"ok": False, "error": message, "fields": {}}, status_code=404)
-    flash(request, message, error=True)
-    return RedirectResponse(DEBTS_URL, status_code=303)
+    from app.errors import html_error_response
+    return html_error_response(request, 404)
 
 
 @router.post("/profile/debts")

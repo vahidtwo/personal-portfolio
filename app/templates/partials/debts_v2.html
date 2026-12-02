@@ -1,6 +1,9 @@
 {# Debts v2 (/profile?tab=debts). Context: `dv` from app.debts.debts_page. privacy.js hooks unchanged. #}
 {% set e = dv.debt_errors %}{% set xe = dv.expense_errors %}
 {% set plus %}<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>{% endset %}
+{% macro remind_chip(r) -%}
+<span class="dv-remind{% if r.reminder_off %} is-off{% endif %}">{% if r.reminder_off %}<svg class="dv-bell" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M8.7 3.9A6 6 0 0 1 18 8c0 2.2.4 3.8 1 5.2M17 17H3s3-2 3-9a6 6 0 0 1 1.1-3.4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M10 21a2 2 0 0 0 4 0M3 3l18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>{% else %}<svg class="dv-bell" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M10 21a2 2 0 0 0 4 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>{% endif %}{{ r.reminder_chip }}</span>
+{%- endmacro %}
 <style>
   /* load failed: tiles read «—» without a unit, and the next-due strip is hidden (review #24) */
   .dv-page [data-dv-loadfail]:not([hidden]) ~ .dv-grid :is(.dv-unit,[data-dv-swap="next"]){display:none}
@@ -70,7 +73,7 @@
           <div class="dv-meta">
             {% if r.overdue %}<span class="dv-badge late">{{ r.overdue_label }}، {{ r.missed | string | fa }} قسط عقب</span>{% endif %}
             {% if r.badge %}<span class="dv-badge {{ r.badge }}">{{ r.badge_label }}</span>{% endif %}
-            {% if r.active %}<span>قسط بعدی: <b>{{ r.next_short }}</b></span><span>جمع مانده: <b class="num mask-sm" data-mask="portfolio" data-amount>{{ amt("debt-total-" ~ r.id, r.total_label) }}</b> تومان</span>{% else %}<span class="dv-badge paid" data-dv-settled>تسویه شد</span><span>از جمع‌ها بیرون است</span>{% endif %}
+            {% if r.active %}<span class="dv-due-line"><span>قسط بعدی: <b>{{ r.next_short }}</b></span>{{ remind_chip(r) }}</span><span>جمع مانده: <b class="num mask-sm" data-mask="portfolio" data-amount>{{ amt("debt-total-" ~ r.id, r.total_label) }}</b> تومان</span>{% else %}<span class="dv-badge paid" data-dv-settled>تسویه شد</span><span>از جمع‌ها بیرون است</span>{{ remind_chip(r) }}{% endif %}
           </div>
           <div class="dv-menu" role="menu" aria-label="گزینه‌های {{ r.display_title }}" hidden data-dv-menu>
             <a role="menuitem" href="/profile?tab=debts&edit={{ r.id }}" data-dv-edit="debt" data-id="{{ r.id }}"

@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% block title %}کلیدهای بیرونی، دارایی‌تو{% endblock %}
+{% block content %}
+<section class="summary admin-summary" aria-labelledby="keys-heading">
+  <div class="summary-text">
+    <p class="eyebrow"><a href="/admin">مدیریت</a></p>
+    <h1 id="keys-heading">کلیدهای سرویس‌های بیرونی</h1>
+    <p class="meta">این کلیدها فقط قیمت بازار را از <span dir="ltr">/api/prices</span> می‌خوانند. ورود عادی به آن آدرس دسترسی ندارد.</p>
+  </div>
+</section>
+
+{% if flash %}<p class="toast {% if flash_error %}toast-warn{% else %}toast-ok{% endif %}" role="status">{{ flash }}</p>{% endif %}
+
+{% if fresh %}
+<section class="card" aria-labelledby="fresh-key-heading">
+  <div class="card-head">
+    <h2 id="fresh-key-heading">کلید {{ fresh.name }}</h2>
+    <p class="card-desc">یک بار نشان داده می‌شود. بعد از بستن این صفحه دیگر در دسترس نیست.</p>
+  </div>
+  <input dir="ltr" readonly value="{{ fresh.token }}" onclick="this.select()">
+</section>
+{% endif %}
+
+<section class="card" aria-labelledby="new-key-heading">
+  <div class="card-head">
+    <h2 id="new-key-heading">سرویس جدید</h2>
+  </div>
+  <form method="post" action="/admin/third-parties" class="grid-form">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label>
+      <span class="label-text">نام سرویس</span>
+      <input name="name" required maxlength="64" dir="auto" autocomplete="off">
+    </label>
+    <div class="form-actions">
+      <button type="submit" class="btn btn-primary">ساخت کلید</button>
+    </div>
+  </form>
+</section>
+
+<section class="card" aria-labelledby="keys-list-heading">
+  <div class="card-head">
+    <h2 id="keys-list-heading">کلیدهای موجود</h2>
+  </div>
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th scope="col">نام</th>
+          <th scope="col">پیشوند کلید</th>
+          <th scope="col">ساخته‌شده</th>
+          <th scope="col">تغییر</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in rows %}
+        <tr>
+          <td>
+            <form method="post" action="/admin/third-parties/{{ row.id }}" class="inline-form">
+              <input type="hidden" name="csrf" value="{{ csrf }}">
+              <input name="name" value="{{ row.name }}" required maxlength="64" dir="auto" aria-label="نام {{ row.name }}">
+              <button type="submit" class="btn btn-ghost btn-sm">ذخیره نام</button>
+            </form>
+          </td>
+          <td dir="ltr">{{ row.prefix }}…</td>
+          <td>{{ row.created_label }}</td>
+          <td>
+            <form method="post" action="/admin/third-parties/{{ row.id }}/regenerate" class="inline-form">
+              <input type="hidden" name="csrf" value="{{ csrf }}">
+              <button type="submit" class="btn btn-ghost btn-sm">کلید جدید</button>
+            </form>
+            <form method="post" action="/admin/third-parties/{{ row.id }}/delete" class="inline-form" onsubmit="return confirm('این کلید حذف شود؟ سرویس دیگر نمی‌تواند قیمت بخواند.');">
+              <input type="hidden" name="csrf" value="{{ csrf }}">
+              <button type="submit" class="btn btn-danger btn-sm">حذف</button>
+            </form>
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="4">هنوز کلیدی ساخته نشده است.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

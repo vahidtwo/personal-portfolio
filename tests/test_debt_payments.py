@@ -371,8 +371,8 @@ def test_payments_api_auth_and_ownership(client, no_network, clock):
     assert len(_payments_db(alice_debt)) == 1
 
 
-def test_migration_0013_upgrade_and_downgrade(tmp_path):
-    db_path = tmp_path / "copy0013.sqlite"
+def test_migration_0015_upgrade_and_downgrade(tmp_path):
+    db_path = tmp_path / "copy0015.sqlite"
     url = f"sqlite:///{db_path}"
     cfg = Config()
     cfg.set_main_option("script_location", str(Path(__file__).resolve().parents[1] / "app/migrations"))
@@ -383,7 +383,7 @@ def test_migration_0013_upgrade_and_downgrade(tmp_path):
     engine = create_engine(url)
     with engine.begin() as conn:
         cfg.attributes["connection"] = conn
-        command.upgrade(cfg, "0012_monthly_expense_paid")
+        command.upgrade(cfg, "0014_third_party_tokens")
         conn.execute(text(
             "INSERT INTO debts (user_id, title, monthly_toman, months_left, due_year, due_month, due_day, created_at) "
             "VALUES (1, 'وام مسکن', 5000000, 12, 1405, 8, 1, '2026-11-25 12:00:00')"
@@ -391,8 +391,8 @@ def test_migration_0013_upgrade_and_downgrade(tmp_path):
 
     with engine.begin() as conn:
         cfg.attributes["connection"] = conn
-        command.upgrade(cfg, "0013_debt_payments")
-        command.upgrade(cfg, "0013_debt_payments")  # idempotent
+        command.upgrade(cfg, "0015_debt_payments")
+        command.upgrade(cfg, "0015_debt_payments")  # idempotent
         insp = inspect(conn)
         assert "deleted_at" in {c["name"] for c in insp.get_columns("debts")}
         assert "debt_payments" in insp.get_table_names()
@@ -410,7 +410,7 @@ def test_migration_0013_upgrade_and_downgrade(tmp_path):
 
     with engine.begin() as conn:
         cfg.attributes["connection"] = conn
-        command.downgrade(cfg, "0012_monthly_expense_paid")
+        command.downgrade(cfg, "0014_third_party_tokens")
         insp_after = inspect(conn)
         assert "debt_payments" not in insp_after.get_table_names()
         assert "deleted_at" not in {c["name"] for c in insp_after.get_columns("debts")}

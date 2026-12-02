@@ -202,6 +202,7 @@ ASSET_SPARKLINE_COLORS = {
     "doge": "#eab308",
     "matic": "#a855f7",
     "usd": "#22c55e",
+    "eur": "#1d4ed8",
     "cash": "#38bdf8",
     "car": "#94a3b8",
 }
@@ -560,7 +561,7 @@ async def dashboard(request: Request, db: Session = Depends(get_db)):
         places = ASSET_META[row.key]["qty_places"]
         share = (row.value_toman / total * Decimal("100")).quantize(Decimal("0.1"))
         week_chip, sort_week = asset_week_change(row, week_prices)
-        if row.key == "usd":
+        if row.key in ("usd", "eur"):
             quantity_label = format_usd(row.quantity, fixed=True)
         else:
             quantity_label = format_qty(row.quantity, places if row.key not in ("car", "cash") else 0)
@@ -576,7 +577,7 @@ async def dashboard(request: Request, db: Session = Depends(get_db)):
                 "spark_mob": sparkline(row.key, row.name_fa, week_trends.get(row.key, []), week_chip, 72),
                 "spark_desk": sparkline(row.key, row.name_fa, week_trends.get(row.key, []), week_chip, 64),
                 "quantity_label": quantity_label,
-                "unit_fa": "دلار" if row.key == "usd" else row.unit_fa,
+                "unit_fa": {"usd": "دلار", "eur": "یورو"}.get(row.key, row.unit_fa),
                 "unit_price_label": format_toman(row.unit_price),
                 "unit_price": unit_price_parts(row.key, row.unit_price),
                 "value_label": format_toman(row.value_toman),

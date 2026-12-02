@@ -368,6 +368,7 @@ async def profile_save(
     doge: str | None = Form(None),
     matic: str | None = Form(None),
     usd: str | None = Form(None),
+    eur: str | None = Form(None),
     cash_toman: str | None = Form(None),
     cash_toman_keep: str = Form(""),
     next_url: str = Form("", alias="next"),
@@ -397,6 +398,7 @@ async def profile_save(
         "doge": doge,
         "matic": matic,
         "usd": usd,
+        "eur": eur,
         "cash_toman": cash_toman,
     }
     # A field that is not in the post keeps its stored value; only the fields sent are validated and saved.
@@ -449,7 +451,7 @@ async def profile_save(
 
 HOLDING_FORM_FIELDS = (
     "gold_grams", "coin_emami", "coin_bahar", "coin_half", "coin_quarter", "coin_gram", "silver_grams",
-    "btc", "ada", "eth", "sol", "doge", "matic", "usd", "cash_toman",
+    "btc", "ada", "eth", "sol", "doge", "matic", "usd", "eur", "cash_toman",
 )
 
 
@@ -481,6 +483,7 @@ def holdings_form(user: User) -> dict[str, str]:
         "doge": format_qty_input(Decimal(user.doge or 0), 4),
         "matic": format_qty_input(Decimal(user.matic or 0), 4),
         "usd": format_qty_input(Decimal(user.usd or 0), 2),
+        "eur": format_qty_input(Decimal(user.eur or 0), 2),
         "cash_toman": format_amount_input(Decimal(user.cash_toman or 0)),
     }
 

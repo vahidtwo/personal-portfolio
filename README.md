@@ -2,7 +2,7 @@
 
 **Self-hosted personal portfolio tracker for Iran — values in Toman, Persian UI, live market prices.**
 
-Track gold, silver, crypto, USD, cash, and car value (via [Sanjeh](https://sanjeh.app/)) in one dashboard. Prices come from [chande.net](https://chande.net/); history is stored as hourly snapshots so you can chart portfolio value over time.
+Track gold, silver, crypto, USD, cash, and car value (via [Sanjeh](https://sanjeh.app/)) in one dashboard. Prices come from [bonbast](https://www.bonbast.com/) and [chande.net](https://chande.net/) (backups: tgju.org, navasan.tech); history is stored as hourly snapshots so you can chart portfolio value over time.
 
 > UI language: **Persian (RTL)** · App title in the interface: **دارایی‌تو**
 
@@ -71,8 +71,11 @@ uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 | `DATA_DIR` | `./data` | SQLite DB and optional auto-generated secret |
 | `HTTPS_ONLY` | `1` | Redirects http to https (308), adds HSTS and marks cookies Secure. `/health` stays on plain http. Set `0` for local dev over http |
 | `HSTS_MAX_AGE` | `86400` | HSTS max-age in seconds (no includeSubDomains, no preload) |
-| `CHANDE_URL` | chande.net current prices API | Override only if the endpoint changes |
-| `ARZBAN_PRICES_URL` | fm5.ir `/api/v1/prices` | Backup when Chande fails (Arzban public API) |
+| `BONBAST_URL` | bonbast.com homepage | First price source (token read from the page, then `POST /json`) |
+| `CHANDE_URL` | chande.net current prices API | Second source; fills what bonbast lacks (silver, most crypto) |
+| `TGJU_URL` | tgju.org `ajax.json` | Third source |
+| `NAVASAN_URL` | navasan.tech `/latest/` | Fourth source |
+| `NAVASAN_API_KEY` | *(empty)* | Navasan key (free from Telegram @navasan_contact_bot); empty skips Navasan |
 | `PRICE_REFRESH_HOURS` | `1` | In-app scheduler interval for prices + snapshots |
 | `PRICE_MANUAL_REFRESH_MINUTES` | `5` | Minimum time between dashboard price refreshes |
 | `ENABLE_INTERNAL_SCHEDULER` | `1` | Set `0` if you run `scripts/create_snapshot.py` via cron instead |

@@ -131,7 +131,7 @@ def test_list_has_room_under_sticky_add_bar():
 def test_landing_inline_links_get_44px_tap_targets(client):
     html = client.get("/").text
     main = _main(html)
-    assert re.search(r"<p>[^<]*<a href=\"https://chande.net/\"", main)
+    assert re.search(r"<p>[^<]*<a href=\"https://www.bonbast.com/\"", main)
     css = (STATIC / "landing-v2.css").read_text(encoding="utf-8")
     rule = re.search(r"main p a:not\(\.btn\)[^{]*\{([^}]*)\}", css)
     assert rule and "padding:10px 6px" in rule[1] and "min-height:44px" in rule[1] and "margin:-10px -6px" in rule[1]

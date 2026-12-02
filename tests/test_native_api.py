@@ -81,6 +81,39 @@ def test_home_requires_login_and_has_no_salary(client):
     assert "salary" not in text and "مانده" not in text and "income" not in text
 
 
+def test_prices_returns_every_stored_market_price(client):
+    from decimal import Decimal
+
+    from app.db import SessionLocal
+    from app.models import MarketPrice, utcnow
+    from app.third_party_tokens import create_token
+
+    assert client.get("/api/prices").status_code == 401
+    _signup(client)
+    assert client.get("/api/prices").status_code == 401
+    assert client.get("/api/prices", headers={"Authorization": "Bearer nope"}).status_code == 401
+    db = SessionLocal()
+    now = utcnow()
+    db.merge(MarketPrice(symbol="usd", price_toman=Decimal("304700"), source_updated_at=None, fetched_at=now))
+    db.merge(MarketPrice(symbol="gold", price_toman=Decimal("26719800.50"), source_updated_at="tgju", fetched_at=now))
+    _row, raw = create_token(db, "khodro45")
+    db.close()
+    response = client.get("/api/prices", headers={"Authorization": f"Bearer {raw}"})
+    assert response.status_code == 200 and response.headers["cache-control"] == "no-store"
+    rows = response.json()["prices"]
+    assert [row["key"] for row in rows] == ["gold", "usd"]
+    by_key = {row["key"]: row for row in rows}
+    assert by_key["gold"] == {
+        "key": "gold",
+        "symbol": "GOLD_18K",
+        "price_toman": "26719800.5",
+        "source_updated_at": "tgju",
+        "fetched_at": now.isoformat(),
+    }
+    assert by_key["usd"]["symbol"] == "USD" and by_key["usd"]["price_toman"] == "304700"
+    assert "quantity" not in by_key["usd"] and "salary" not in response.text.lower()
+
+
 def test_home_rows_have_no_asset_colour():
     """Mini charts are coloured by trend in the app, so /api/home rows carry no `color`."""
     import inspect

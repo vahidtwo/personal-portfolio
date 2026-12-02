@@ -4,14 +4,14 @@ No backfill: existing loans keep deleted_at = NULL and start with an empty payme
 debt_payments.debt_id intentionally has NO ON DELETE CASCADE so payment rows survive loan soft-delete.
 Idempotent: skips existing columns/tables.
 
-Revision ID: 0013_debt_payments
-Revises: 0012_monthly_expense_paid
+Revision ID: 0015_debt_payments
+Revises: 0014_third_party_tokens
 """
 from alembic import op
 from sqlalchemy import inspect, text
 
-revision = "0013_debt_payments"
-down_revision = "0012_monthly_expense_paid"
+revision = "0015_debt_payments"
+down_revision = "0014_third_party_tokens"
 branch_labels = None
 depends_on = None
 

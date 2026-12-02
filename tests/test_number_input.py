@@ -48,7 +48,7 @@ def _alice():
 
 
 EMPTY_ASSETS = {k: "" for k in ("gold_grams", "coin_emami", "coin_bahar", "coin_half", "coin_quarter", "coin_gram",
-                                "silver_grams", "btc", "ada", "eth", "sol", "doge", "matic", "usd", "cash_toman")}
+                                "silver_grams", "btc", "ada", "eth", "sol", "doge", "matic", "usd", "eur", "cash_toman")}
 
 
 @pytest.mark.parametrize("raw,want", GOOD)

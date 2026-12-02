@@ -133,6 +133,7 @@ const PRECACHE = [
   "/static/logos/car.svg",
   "/static/logos/cash.svg",
   "/static/logos/usd.svg",
+  "/static/logos/eur.svg",
   "/static/logos/coin_gram.svg",
   "/static/logos/coin_quarter.svg",
   "/static/logos/coin_half.svg",

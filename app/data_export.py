@@ -113,19 +113,22 @@ def build_files(db: Session, user: User, *, include_salary: bool = False) -> dic
         if Decimal(h.quantity or 0) == 0:
             continue
         label, unit = HOLDING_LABELS.get(h.asset_key, (h.asset_key, ""))
-        holding_rows.append([label, _num(h.quantity), unit])
+        # «قیمت خرید» is optional cost basis (toman); empty when the user never set it.
+        buy = "" if h.asset_key in ("cash_toman", "car_count") else _num(h.buy_total_toman)
+        holding_rows.append([label, _num(h.quantity), unit, buy])
     if Decimal(user.car_toman or 0) > 0:
         label = "ارزش خودرو (دستی)" if (user.car_source or "none") == "manual" else "ارزش خودرو"
-        holding_rows.append([label, _num(user.car_toman), "تومان"])
-    files["holdings.csv"] = _csv(["دارایی", "مقدار", "واحد"], holding_rows)
+        car_buy = _num(user.car_buy_total_toman) if (user.car_source or "none") == "manual" else ""
+        holding_rows.append([label, _num(user.car_toman), "تومان", car_buy])
+    files["holdings.csv"] = _csv(["دارایی", "مقدار", "واحد", "قیمت خرید (تومان)"], holding_rows)
 
     from app.portfolio import CUSTOM_GROUP_LABEL_FA
 
     customs = db.query(CustomAsset).filter(CustomAsset.user_id == uid).order_by(CustomAsset.id).all()
     files["custom_assets.csv"] = _csv(
-        ["نام", "گروه", "ارزش (تومان)", "آخرین به‌روزرسانی (میلادی)", "تاریخ ثبت (میلادی)"],
+        ["نام", "گروه", "ارزش (تومان)", "قیمت خرید (تومان)", "آخرین به‌روزرسانی (میلادی)", "تاریخ ثبت (میلادی)"],
         [[_text(c.name), CUSTOM_GROUP_LABEL_FA.get(c.group_key, c.group_key), _num(c.value_toman),
-          _greg(c.updated_at), _greg(c.created_at)] for c in customs],
+          _num(c.buy_total_toman), _greg(c.updated_at), _greg(c.created_at)] for c in customs],
     )
 
     debts = db.query(Debt).filter(Debt.user_id == uid, Debt.deleted_at.is_(None)).order_by(Debt.id).all()

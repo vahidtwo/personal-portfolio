@@ -237,6 +237,8 @@ class AssetRow:
     value_toman: Decimal
     manual: bool
     sanjeh: bool = False
+    buy_total_toman: Decimal | None = None
+    gain_toman: Decimal | None = None
 
 
 @dataclass
@@ -248,6 +250,8 @@ class CustomRow:
     group_fa: str
     value_toman: Decimal
     updated_at: datetime | None
+    buy_total_toman: Decimal | None = None
+    gain_toman: Decimal | None = None
 
 
 @dataclass
@@ -287,10 +291,18 @@ def car_is_manual(user: User) -> bool:
     return (getattr(user, "car_source", None) or "none") == "manual"
 
 
+def gain_for(value_toman: Decimal, buy_total_toman: Decimal | None) -> Decimal | None:
+    """Unrealized gain/loss vs cost basis, or None when no buy price was set (no gain/loss line)."""
+    if buy_total_toman is None:
+        return None
+    return (value_toman - Decimal(buy_total_toman)).quantize(Decimal("1"))
+
+
 def custom_rows_for(user: User) -> list[CustomRow]:
     rows = []
     for item in getattr(user, "custom_assets", None) or []:
         value = Decimal(item.value_toman or 0).quantize(Decimal("1"))
+        buy = Decimal(item.buy_total_toman) if item.buy_total_toman is not None else None
         rows.append(
             CustomRow(
                 id=item.id,
@@ -300,6 +312,8 @@ def custom_rows_for(user: User) -> list[CustomRow]:
                 group_fa=CUSTOM_GROUP_LABEL_FA.get(item.group_key, CUSTOM_GROUP_LABEL_FA["other"]),
                 value_toman=value,
                 updated_at=item.updated_at,
+                buy_total_toman=buy,
+                gain_toman=gain_for(value, buy),
             )
         )
     return rows
@@ -336,6 +350,8 @@ def build_portfolio(user: User, prices: dict[str, MarketPrice]) -> PortfolioView
             quantity = Decimal(count) if count > 0 else Decimal("0")
             unit_price = (amount / quantity).quantize(Decimal("1")) if quantity > 0 else None
             from_sanjeh = bool(getattr(user, "sanjeh_token", None)) and not car_is_manual(user)
+            # A manual buy price only makes sense for a manual car value (Phase 6 item 5).
+            car_buy = Decimal(user.car_buy_total_toman) if (not from_sanjeh and user.car_buy_total_toman is not None) else None
             rows.append(
                 AssetRow(
                     key=key,
@@ -348,6 +364,8 @@ def build_portfolio(user: User, prices: dict[str, MarketPrice]) -> PortfolioView
                     value_toman=amount,
                     manual=not from_sanjeh,
                     sanjeh=from_sanjeh,
+                    buy_total_toman=car_buy,
+                    gain_toman=gain_for(amount, car_buy),
                 )
             )
             total += amount
@@ -386,6 +404,7 @@ def build_portfolio(user: User, prices: dict[str, MarketPrice]) -> PortfolioView
             value = Decimal("0")
         else:
             value = (quantity * unit_price).quantize(Decimal("1"))
+        buy = user.get_holding_buy(meta["qty_attr"])
         rows.append(
             AssetRow(
                 key=key,
@@ -397,6 +416,8 @@ def build_portfolio(user: User, prices: dict[str, MarketPrice]) -> PortfolioView
                 unit_price=unit_price,
                 value_toman=value,
                 manual=False,
+                buy_total_toman=buy,
+                gain_toman=gain_for(value, buy),
             )
         )
         total += value

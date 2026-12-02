@@ -184,13 +184,13 @@ def test_every_csv_has_bom_and_persian_headers(world):
     for name in zf.namelist():
         rows = _read(zf, name)
         assert rows[0] and all(re.search(r"[\u0600-\u06ff]", h) for h in rows[0]), (name, rows[0])
-    assert _read(zf, "holdings.csv")[0] == ["دارایی", "مقدار", "واحد"]
+    assert _read(zf, "holdings.csv")[0] == ["دارایی", "مقدار", "واحد", "قیمت خرید (تومان)"]
     assert _read(zf, "spends.csv")[0][:3] == ["تاریخ (میلادی)", "تاریخ (شمسی)", "مبلغ (تومان)"]
 
 
 def test_export_content_for_own_data(world):
     zf = _zip(_post_export(world))
-    assert ["بیت‌کوین", "0.5", "واحد"] in _read(zf, "holdings.csv")
+    assert ["بیت‌کوین", "0.5", "واحد", ""] in _read(zf, "holdings.csv")
     assert not any(r[0] == "دلار آمریکا" for r in _read(zf, "holdings.csv")), "zero holdings are skipped"
     debts = _read(zf, "debts.csv")
     assert [r[0] for r in debts[1:]] == ["وام-ALI"]

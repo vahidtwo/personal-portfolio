@@ -17,6 +17,7 @@ from app.db import get_db
 from app.formatting import format_number, format_toman
 from app.jobs import refresh_user_sanjeh_car
 from app.models import User, utcnow
+from app.portfolio import gain_for
 from app.sanjeh import SanjehAuthError, fetch_sanjeh_portfolio
 from app.security import csrf_token, get_authenticated_user, redirect_to_login, require_csrf
 from app.web import flash, templates
@@ -85,6 +86,8 @@ def car_context(user: User) -> dict:
     count = int(user.car_count or 0)
     state = car_state(user)
     shown = state == "manual" or bool(user.sanjeh_token)
+    buy = Decimal(user.car_buy_total_toman) if (state == "manual" and user.car_buy_total_toman is not None) else None
+    gain = gain_for(value, buy) if state == "manual" else None
     return {
         "car_state": state,
         "car_value_label": format_toman(value) if shown else None,
@@ -94,6 +97,9 @@ def car_context(user: User) -> dict:
         "car_stale": state == "manual" and is_stale(user.car_fetched_at),
         "car_ago": _ago(user.car_fetched_at),
         "car_undo": undo_available(user.id),
+        "car_buy_plain": _plain(buy) if buy is not None else None,
+        "car_gain_label": format_toman(abs(gain)) if gain is not None else None,
+        "car_gain_sign": (None if gain is None else ("pos" if gain >= 0 else "neg")),
     }
 
 
@@ -240,25 +246,31 @@ async def car_undo(request: Request, csrf: str = Form(""), db: Session = Depends
 
 # ---- manual car value («ارزش را خودم وارد می‌کنم») -----------------------------------------------------
 
-def set_manual_car(user: User, value: Decimal, count: int = 1) -> None:
+_UNSET = object()  # "buy_total_toman not posted" vs. posted empty (None = cost basis cleared)
+
+
+def set_manual_car(user: User, value: Decimal, count: int = 1, buy_total_toman=_UNSET) -> None:
     """Manual value: one field in the UI (count is always 1 from the client). Zero removes the car."""
     if value == 0:
         user.car_source = "none"
         user.car_toman = Decimal("0")
         user.car_count = 0
         user.car_fetched_at = None
+        user.car_buy_total_toman = None  # cost basis goes with the car it belonged to
         return
     user.car_source = "manual"
     user.car_toman = value
     user.car_count = max(int(count or 1), 1)
     user.car_fetched_at = utcnow()  # «به‌روزشده …» for both sources
+    if buy_total_toman is not _UNSET:
+        user.car_buy_total_toman = buy_total_toman
     _pending_undo.pop(user.id, None)
 
 
 @router.post("/assets/car/manual")
 async def car_manual(request: Request, csrf: str = Form(""), value_toman: str = Form(""),
-                     confirm_delete: str = Form(""), db: Session = Depends(get_db)):
-    from app.custom_assets import _snapshot, clean_value
+                     buy_price: str = Form(""), confirm_delete: str = Form(""), db: Session = Depends(get_db)):
+    from app.custom_assets import _snapshot, clean_buy_value, clean_value
 
     user = get_authenticated_user(request, db)
     if user is None:
@@ -269,13 +281,16 @@ async def car_manual(request: Request, csrf: str = Form(""), value_toman: str = 
     value, err = clean_value(value_toman)
     if err:
         return _fail(request, user, "value", err, status=422, sheet="manual")
+    buy, buy_err = clean_buy_value(buy_price)
+    if buy_err:
+        return _fail(request, user, "buy", buy_err, status=422, sheet="manual")
     if value == 0 and confirm_delete != "1":
         if (user.car_source or "none") != "manual":
             return _fail(request, user, "value", "ارزش امروز را وارد کنید.", status=422, sheet="manual")
         if _wants_json(request):
             return JSONResponse({"ok": False, "error": "zero", "state": car_state(user)}, status_code=409)
         return RedirectResponse("/assets?car=zero#car-zero", status_code=303)
-    set_manual_car(user, value)
+    set_manual_car(user, value, buy_total_toman=buy)
     db.commit()
     _snapshot(db, user)
     return _ok(request, user, FLASH_MANUAL_SAVED if value else FLASH_MANUAL_REMOVED)
@@ -283,8 +298,8 @@ async def car_manual(request: Request, csrf: str = Form(""), value_toman: str = 
 
 @router.post("/api/car/manual")
 async def api_car_manual(request: Request, db: Session = Depends(get_db)):
-    """Native: {value_toman, count}. count is accepted for the API shape; the UI always sends 1."""
-    from app.custom_assets import _api, _api_user, _snapshot, clean_value
+    """Native: {value_toman, count, buy_price}. count is accepted for the API shape; the UI always sends 1."""
+    from app.custom_assets import _api, _api_user, _snapshot, clean_buy_value, clean_value
 
     user, err, body = await _api_user(request, db)
     if err:
@@ -300,7 +315,12 @@ async def api_car_manual(request: Request, db: Session = Depends(get_db)):
         return _api({"ok": False, "fields": {"count": "تعداد نامعتبر است."}}, 422)
     if count < 1 or count > 99:
         return _api({"ok": False, "fields": {"count": "تعداد نامعتبر است."}}, 422)
-    set_manual_car(user, value, count)
+    buy = _UNSET
+    if "buy_price" in body:
+        buy, buy_err = clean_buy_value(body.get("buy_price"))
+        if buy_err:
+            return _api({"ok": False, "fields": {"buy_price": buy_err}}, 422)
+    set_manual_car(user, value, count, buy_total_toman=buy)
     db.commit()
     _snapshot(db, user)
     return _api({"ok": True, "car": car_api(user)})
@@ -314,10 +334,16 @@ def car_api(user: User) -> dict:
         from datetime import timezone
 
         at = at.replace(tzinfo=timezone.utc)
+    value = Decimal(user.car_toman or 0)
+    buy = Decimal(user.car_buy_total_toman) if (source == "manual" and user.car_buy_total_toman is not None) else None
+    gain = gain_for(value, buy) if source == "manual" else None
     return {
         "source": source,
         "state": car_state(user),
-        "value": _plain(Decimal(user.car_toman or 0)) if shown else None,
+        "value": _plain(value) if shown else None,
         "count": int(user.car_count or 0) if shown else 0,
         "updated_at": at.isoformat() if at else None,
+        "buy_total_toman": _plain(buy) if buy is not None else None,
+        "gain_toman": _plain(gain) if gain is not None else None,
+        "gain_sign": (None if gain is None else ("pos" if gain >= 0 else "neg")),
     }

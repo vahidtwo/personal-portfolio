@@ -21,7 +21,7 @@ from app.db import get_db
 from app.formatting import TEHRAN, format_toman, persian_digits
 from app.models import CUSTOM_GROUPS, CUSTOM_NAME_MAX, CustomAsset, User, utcnow
 from app.number_input import field_error_message, normalize_number_text, quantity_error
-from app.portfolio import CUSTOM_GROUP_LABEL_FA
+from app.portfolio import CUSTOM_GROUP_LABEL_FA, gain_for
 from app.security import get_authenticated_user, redirect_to_login, require_csrf
 from app.web import flash
 
@@ -31,12 +31,14 @@ STALE_AFTER = timedelta(days=90)
 UNDO_WINDOW_S = 30  # the toast shows 8 s after the page reloads; the server keeps a little slack
 VALUE_MAX = Decimal("999999999999999")  # 15 digits: far above any real asset, well inside NUMERIC(20, 2)
 _pending_undo: dict[int, tuple[float, dict]] = {}
+_UNSET = object()  # "buy_total_toman not posted at all" vs. posted empty (None = cost basis cleared)
 
 ERR_NAME_EMPTY = "نام را وارد کنید."
 ERR_NAME_LONG = "نام حداکثر ۴۰ نویسه است."
 ERR_GROUP = "گروه را انتخاب کنید."
 ERR_VALUE_EMPTY = "ارزش امروز را وارد کنید."
 ERR_VALUE_BIG = "این عدد خیلی بزرگ است."
+ERR_BUY_BIG = "این عدد خیلی بزرگ است."
 ERR_NOT_FOUND = "این دارایی پیدا نشد."
 ERR_UNDO_EXPIRED = "دیگر نمی‌شود برگرداند."
 STALE_HINT = "این ارزش ۳ ماه است به‌روز نشده."
@@ -72,6 +74,21 @@ def clean_value(raw) -> tuple[Decimal | None, str | None]:
     value = abs(Decimal(norm))  # «-0» is the only minus that passes quantity_error
     if value > VALUE_MAX:
         return None, ERR_VALUE_BIG
+    return value, None
+
+
+def clean_buy_value(raw) -> tuple[Decimal | None, str | None]:
+    """«قیمت خرید»: optional toman cost basis. Empty text is valid and means «no cost basis» (None)."""
+    text = "" if raw is None else str(raw)
+    reason = quantity_error(text, 2)
+    if reason:
+        return None, field_error_message(reason, 2)
+    norm = normalize_number_text(text)
+    if norm == "":
+        return None, None
+    value = abs(Decimal(norm))
+    if value > VALUE_MAX:
+        return None, ERR_BUY_BIG
     return value, None
 
 
@@ -116,14 +133,22 @@ def _plain(value: Decimal) -> str:
 
 def asset_json(item: CustomAsset) -> dict:
     """API shape. Values are numbers like every other /api amount; masking stays on the client."""
+    value = Decimal(item.value_toman or 0)
+    buy = Decimal(item.buy_total_toman) if item.buy_total_toman is not None else None
+    gain = gain_for(value, buy)
     return {
         "id": item.id,
         "key": f"custom:{item.id}",
         "name": item.name,
         "group_key": item.group_key,
         "group_fa": CUSTOM_GROUP_LABEL_FA.get(item.group_key, CUSTOM_GROUP_LABEL_FA["other"]),
-        "value": _plain(Decimal(item.value_toman or 0)),
-        "value_label": format_toman(Decimal(item.value_toman or 0)),
+        "value": _plain(value),
+        "value_label": format_toman(value),
+        "buy_total_toman": _plain(buy) if buy is not None else None,
+        "buy_total_toman_label": format_toman(buy) if buy is not None else None,
+        "gain_toman": _plain(gain) if gain is not None else None,
+        "gain_toman_label": format_toman(abs(gain)) if gain is not None else None,
+        "gain_sign": (None if gain is None else ("pos" if gain >= 0 else "neg")),
         "updated_at": _aware(item.updated_at).isoformat() if item.updated_at else None,
         "meta": manual_meta(item.updated_at),
         "stale": is_stale(item.updated_at),
@@ -136,10 +161,11 @@ def own_asset(db: Session, user: User, asset_id: int) -> CustomAsset | None:
     return db.query(CustomAsset).filter(CustomAsset.id == asset_id, CustomAsset.user_id == user.id).first()
 
 
-def create_asset(db: Session, user: User, name: str, group_key: str, value: Decimal) -> CustomAsset:
+def create_asset(db: Session, user: User, name: str, group_key: str, value: Decimal,
+                 buy_total_toman: Decimal | None = None) -> CustomAsset:
     now = utcnow()
     item = CustomAsset(user_id=user.id, name=name, group_key=group_key, value_toman=value,
-                       created_at=now, updated_at=now)
+                       buy_total_toman=buy_total_toman, created_at=now, updated_at=now)
     db.add(item)
     db.commit()
     db.refresh(item)
@@ -147,7 +173,7 @@ def create_asset(db: Session, user: User, name: str, group_key: str, value: Deci
 
 
 def update_asset(db: Session, item: CustomAsset, *, name: str | None = None, group_key: str | None = None,
-                 value: Decimal | None = None) -> CustomAsset:
+                 value: Decimal | None = None, buy_total_toman=_UNSET) -> CustomAsset:
     if name is not None:
         item.name = name
     if group_key is not None:
@@ -155,6 +181,8 @@ def update_asset(db: Session, item: CustomAsset, *, name: str | None = None, gro
     if value is not None and Decimal(item.value_toman or 0) != value:
         item.value_toman = value
         item.updated_at = utcnow()  # the stale hint follows the value, not a rename
+    if buy_total_toman is not _UNSET:
+        item.buy_total_toman = buy_total_toman
     db.commit()
     return item
 
@@ -228,17 +256,17 @@ def _done(request: Request, message: str | None = None, **extra):
 
 @router.post("/assets/custom")
 async def web_custom_add(request: Request, csrf: str = Form(""), name: str = Form(""), group_key: str = Form(""),
-                         value_toman: str = Form(""), db: Session = Depends(get_db)):
+                         value_toman: str = Form(""), buy_price: str = Form(""), db: Session = Depends(get_db)):
     user = get_authenticated_user(request, db)
     if user is None:
         return redirect_to_login(request)
     require_csrf(request, csrf)
-    clean, fields = _validated(name, group_key, value_toman)
+    clean, fields = _validated(name, group_key, value_toman, buy_price)
     if not fields and clean["value"] == 0:
         fields["value_toman"] = ERR_VALUE_EMPTY
     if fields:
         return _form_fail(request, fields, again=f"/assets?custom=add&group={clean['group'] or 'deposit'}#custom-sheet")
-    item = create_asset(db, user, clean["name"], clean["group"], clean["value"])
+    item = create_asset(db, user, clean["name"], clean["group"], clean["value"], clean["buy"])
     _snapshot(db, user)
     return _done(request, "دارایی اضافه شد.", id=item.id)
 
@@ -258,8 +286,8 @@ async def web_custom_undo(request: Request, csrf: str = Form(""), db: Session = 
 
 @router.post("/assets/custom/{asset_id}")
 async def web_custom_edit(request: Request, asset_id: int, csrf: str = Form(""), name: str = Form(""),
-                          group_key: str = Form(""), value_toman: str = Form(""), confirm_delete: str = Form(""),
-                          db: Session = Depends(get_db)):
+                          group_key: str = Form(""), value_toman: str = Form(""), buy_price: str = Form(""),
+                          confirm_delete: str = Form(""), db: Session = Depends(get_db)):
     user = get_authenticated_user(request, db)
     if user is None:
         return redirect_to_login(request)
@@ -267,7 +295,7 @@ async def web_custom_edit(request: Request, asset_id: int, csrf: str = Form(""),
     item = own_asset(db, user, asset_id)
     if item is None:
         return _form_fail(request, {"id": ERR_NOT_FOUND}, status=404)
-    clean, fields = _validated(name, group_key, value_toman)
+    clean, fields = _validated(name, group_key, value_toman, buy_price)
     if fields:
         return _form_fail(request, fields, again=f"/assets?custom=edit&id={item.id}#custom-sheet")
     if clean["value"] == 0:
@@ -279,7 +307,7 @@ async def web_custom_edit(request: Request, asset_id: int, csrf: str = Form(""),
         delete_asset(db, user, item)
         _snapshot(db, user)
         return _done(request, None, deleted=True)
-    update_asset(db, item, name=clean["name"], group_key=clean["group"], value=clean["value"])
+    update_asset(db, item, name=clean["name"], group_key=clean["group"], value=clean["value"], buy_total_toman=clean["buy"])
     _snapshot(db, user)
     return _done(request, "ذخیره شد.", id=item.id)
 
@@ -298,7 +326,7 @@ async def web_custom_delete(request: Request, asset_id: int, csrf: str = Form(""
     return _done(request, None, deleted=True)  # the undo toast renders on the reloaded page
 
 
-def _validated(name, group_key, value) -> tuple[dict, dict[str, str]]:
+def _validated(name, group_key, value, buy_price="") -> tuple[dict, dict[str, str]]:
     fields: dict[str, str] = {}
     clean_n, err = clean_name(name)
     if err:
@@ -309,7 +337,11 @@ def _validated(name, group_key, value) -> tuple[dict, dict[str, str]]:
     clean_v, err = clean_value(value)
     if err:
         fields["value_toman"] = err
-    return {"name": clean_n, "group": clean_g if clean_g in CUSTOM_GROUPS else "", "value": clean_v}, fields
+    clean_b, err = clean_buy_value(buy_price)
+    if err:
+        fields["buy_price"] = err
+    return {"name": clean_n, "group": clean_g if clean_g in CUSTOM_GROUPS else "", "value": clean_v,
+           "buy": clean_b}, fields
 
 
 # ---- JSON API (native app) -----------------------------------------------------------------------
@@ -349,12 +381,13 @@ async def api_custom_create(request: Request, db: Session = Depends(get_db)):
     user, err, body = await _api_user(request, db)
     if err:
         return err
-    clean, fields = _validated(body.get("name"), body.get("group_key"), body.get("value_toman"))
+    clean, fields = _validated(body.get("name"), body.get("group_key"), body.get("value_toman"),
+                               body.get("buy_price"))
     if not fields and clean["value"] == 0:
         fields["value_toman"] = ERR_VALUE_EMPTY
     if fields:
         return _api({"ok": False, "fields": fields}, 422)
-    item = create_asset(db, user, clean["name"], clean["group"], clean["value"])
+    item = create_asset(db, user, clean["name"], clean["group"], clean["value"], clean["buy"])
     _snapshot(db, user)
     return _api({"ok": True, "asset": asset_json(item)}, 201)
 
@@ -381,6 +414,7 @@ async def api_custom_update(request: Request, asset_id: int, db: Session = Depen
         return _api({"ok": False, "error": "not_found"}, 404)
     fields: dict[str, str] = {}
     name = group = value = None
+    buy = _UNSET
     if "name" in body:
         name, e = clean_name(body.get("name"))
         if e:
@@ -396,9 +430,13 @@ async def api_custom_update(request: Request, asset_id: int, db: Session = Depen
         elif value == 0:
             # the client asks «حذف این دارایی؟» and then calls DELETE (which offers undo)
             return _api({"ok": False, "error": "zero", "message": "برای حذف، DELETE بفرستید."}, 409)
+    if "buy_price" in body:
+        buy, e = clean_buy_value(body.get("buy_price"))
+        if e:
+            fields["buy_price"] = e
     if fields:
         return _api({"ok": False, "fields": fields}, 422)
-    update_asset(db, item, name=name, group_key=group, value=value)
+    update_asset(db, item, name=name, group_key=group, value=value, buy_total_toman=buy)
     _snapshot(db, user)
     return _api({"ok": True, "asset": asset_json(item)})
 

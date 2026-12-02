@@ -85,6 +85,11 @@ async def api_assets(request: Request, db: Session = Depends(get_db)):
                 "value": row["value_plain"] or "0",
                 "value_label": row["value_label"],
                 "manual": row["manual"],
+                "buy_total_toman": row.get("buy_plain") or None,
+                "buy_total_toman_label": row.get("buy_label"),
+                "gain_toman": row.get("gain_plain") or None,
+                "gain_toman_label": row.get("gain_label"),
+                "gain_sign": row.get("gain_sign"),
             })
         held = [r for r in rows if r["held"]]
         groups.append({
@@ -103,6 +108,9 @@ async def api_assets(request: Request, db: Session = Depends(get_db)):
         "id": c["id"], "key": f"custom:{c['id']}", "name": c["name"], "group_key": c["group_key"],
         "group_fa": c["group_fa"], "value": c["value_plain"] or "0", "value_label": c["value_label"],
         "meta": c["meta"], "stale": c["stale"], "manual": True,
+        "buy_total_toman": c.get("buy_plain") or None,
+        "gain_toman_label": c.get("gain_label"),
+        "gain_sign": c.get("gain_sign"),
     } for c in ctx["custom_rows"]]
     return _json({
         "total": ctx["assets_total_plain"] or "0",
@@ -120,7 +128,8 @@ async def api_assets(request: Request, db: Session = Depends(get_db)):
             "ago": ctx["car_ago"],
             "meta": ctx["car_manual_meta"],
             "stale": ctx["car_stale"],
-            **{k: v for k, v in car_api(user).items() if k in ("source", "count", "updated_at")},
+            **{k: v for k, v in car_api(user).items()
+               if k in ("source", "count", "updated_at", "buy_total_toman", "gain_toman", "gain_sign")},
         },
         "missing": ctx["missing_names"],
         "empty": not any(g["count"] for g in groups) and not car_shown and not custom,

@@ -58,6 +58,14 @@
         <label class="arow-name" for="asset-{{ r.field }}">{{ r.name }}{% if r.symbol %} <span class="arow-symbol" dir="ltr">{{ r.symbol }}</span>{% endif %}</label>
         <span class="arow-worth" id="worth-{{ r.field }}">{% if r.manual %}بدون تبدیل{% elif r.value_label is none %}قیمت در دسترس نیست{% else %}<bdi class="num" data-row-value>{{ amt("row-" ~ r.key, r.value_label) }}</bdi> تومان{% endif %}</span>
         {%- if r.unit_price %}{{ unit_price_line(r.unit_price, "arow-price") }}{% endif %}
+        {%- if r.gain_label %}<span class="p6-gl {{ 'gain-positive' if r.gain_sign == 'pos' else 'gain-negative' }}">{{ '+' if r.gain_sign == 'pos' else '−' }}<bdi class="num mask-sm" data-mask="portfolio">{{ r.gain_label }}</bdi> تومان نسبت به قیمت خرید</span>{% endif %}
+        {%- if r.buy_field %}
+        <div class="arow-buy">
+          <label for="asset-{{ r.buy_field }}">قیمت خرید</label>
+          <input name="{{ r.buy_field }}" id="asset-{{ r.buy_field }}" value="{{ r.buy_plain }}" placeholder="ثبت نشده" inputmode="decimal" dir="ltr" data-thousands data-max-decimals="0" data-asset-buy>
+          <span class="u">تومان</span>
+        </div>
+        {%- endif %}
       </div>
       <div class="v2-field">
       <div class="arow-input">
@@ -97,12 +105,13 @@
           <span class="asset-group-total"><bdi class="num mask-sm" data-mask="portfolio" data-group-total{{ amt_attrs(("data-base", "group-custom-base", custom_total_plain)) }}>{{ amt("group-custom", custom_total_label) }}</bdi> تومان</span>
         </div>
         {%- for c in custom_rows %}
-        <div class="arow p6-crow" data-custom-row="{{ c.id }}" data-name="{{ c.name }}" data-group="{{ c.group_key }}"{{ amt_attrs(("data-value", "custom-" ~ c.id ~ "-plain", c.value_plain)) }}>
+        <div class="arow p6-crow" data-custom-row="{{ c.id }}" data-name="{{ c.name }}" data-group="{{ c.group_key }}" data-buy="{{ c.buy_plain }}"{{ amt_attrs(("data-value", "custom-" ~ c.id ~ "-plain", c.value_plain)) }}>
           <span class="arow-logo"><img src="/static/logos/custom.svg" alt="" width="24" height="24"></span>
           <div class="arow-info">
             <span class="arow-name p6-cname">{{ c.name }}<span class="p6-manual">دستی</span></span>
             <span class="arow-worth">{{ c.group_fa }}</span>
             <span class="p6-meta">{{ c.meta }}</span>
+            {%- if c.gain_label %}<span class="p6-gl {{ 'gain-positive' if c.gain_sign == 'pos' else 'gain-negative' }}">{{ '+' if c.gain_sign == 'pos' else '−' }}<bdi class="num mask-sm" data-mask="portfolio">{{ c.gain_label }}</bdi> تومان نسبت به قیمت خرید</span>{% endif %}
             {%- if c.stale %}<span class="p6-stale">این ارزش ۳ ماه است به‌روز نشده.</span>{% endif %}
           </div>
           <div class="v2-field">

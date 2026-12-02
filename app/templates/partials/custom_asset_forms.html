@@ -31,6 +31,9 @@
       <div class="p6-inp"><input name="value_toman" id="custom-value" inputmode="numeric" dir="ltr" placeholder="۰" data-thousands data-max-decimals="0" aria-describedby="custom-value-err custom-value-hint"><span class="u">تومان</span></div>
       <p class="car-err" id="custom-value-err" data-custom-err="value_toman" hidden></p>
       <p class="car-hint" id="custom-value-hint">این عدد خودکار به‌روز نمی‌شود. هر وقت خواستید ویرایشش کنید.</p>
+      <label class="car-field" for="custom-buy"><span>قیمت خرید (تومان، اختیاری)</span></label>
+      <div class="p6-inp"><input name="buy_price" id="custom-buy" inputmode="numeric" dir="ltr" placeholder="۰" data-thousands data-max-decimals="0" value="{{ custom_edit.buy_plain if custom_edit and custom_edit.buy_plain else '' }}" aria-describedby="custom-buy-err"><span class="u">تومان</span></div>
+      <p class="car-err" id="custom-buy-err" data-custom-err="buy_price" hidden></p>
       <div class="acts">
         <a class="btn btn-ghost" href="/assets#group-custom" data-custom-close>انصراف</a>
         <button type="submit" class="btn btn-primary" data-busy="در حال ذخیره…" data-label-add="افزودن دارایی" data-label-edit="ذخیره">{% if custom_open == "edit" %}ذخیره{% else %}افزودن دارایی{% endif %}</button>

@@ -89,10 +89,28 @@ class User(Base):
         if key not in HOLDINGS_ONLY_KEYS:
             setattr(self, f"_legacy_{key}", int(qty) if key in INT_HOLDING_KEYS else qty)
 
+    def get_holding_buy(self, key: str) -> Decimal | None:
+        row = self.holdings.get(key)
+        return Decimal(row.buy_total_toman) if row is not None and row.buy_total_toman is not None else None
+
+    def set_holding_buy(self, key: str, value: Decimal | None) -> None:
+        if key not in BUY_PRICE_KEYS:
+            raise KeyError(key)
+        row = self.holdings.get(key)
+        if row is None:
+            if value is None:
+                return
+            self.holdings[key] = Holding(asset_key=key, quantity=Decimal("0"), buy_total_toman=value)
+        else:
+            row.buy_total_toman = value
+
 
 HOLDING_KEYS: tuple[str, ...] = ('gold_grams', 'coin_emami', 'coin_bahar', 'coin_half', 'coin_quarter', 'coin_gram', 'silver_grams', 'btc', 'ada', 'eth', 'sol', 'doge', 'matic', 'usd', 'eur', 'usdt', 'cash_toman', 'car_count')
 INT_HOLDING_KEYS = frozenset({"car_count"})
 HOLDINGS_ONLY_KEYS = frozenset({"usdt"})
+# Cost basis is meaningful only for market-priced holdings; cash and the car count have no buy price here
+# (the car's own manual buy price is users.car_buy_total_toman).
+BUY_PRICE_KEYS = frozenset(HOLDING_KEYS) - {"cash_toman", "car_count"}
 
 
 def _holding_property(key: str) -> property:
@@ -111,6 +129,7 @@ class Holding(Base):
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
     asset_key: Mapped[str] = mapped_column(String(32))
     quantity: Mapped[Decimal] = mapped_column(Numeric(20, 8), default=Decimal("0"))
+    buy_total_toman: Mapped[Decimal | None] = mapped_column(Numeric(20, 2), nullable=True)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
 
     user: Mapped["User"] = relationship(back_populates="holdings")

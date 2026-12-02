@@ -69,7 +69,7 @@ def alice(client, no_network):
 
 # ---- migration --------------------------------------------------------------------------------------
 
-def test_single_alembic_head_is_0018():
+def test_single_alembic_head_is_0019():
     from pathlib import Path
 
     from alembic.config import Config
@@ -78,8 +78,8 @@ def test_single_alembic_head_is_0018():
     cfg = Config()
     cfg.set_main_option("script_location", str(Path(__file__).resolve().parents[1] / "app/migrations"))
     script = ScriptDirectory.from_config(cfg)
-    assert script.get_heads() == ["0018_custom_assets"]
-    assert script.get_revision("0018_custom_assets").down_revision == "0017_close_requested_at"
+    assert script.get_heads() == ["0019_holdings_buy_price"]
+    assert script.get_revision("0019_holdings_buy_price").down_revision == "0018_custom_assets"
 
 
 def test_migration_0017_to_0018_backfill_idempotent_and_downgrade(tmp_path):
@@ -481,11 +481,11 @@ def test_export_has_own_custom_assets_usdt_and_manual_car(alice):
     res = alice.post("/profile/export", data={"csrf": _csrf(alice, "/profile")})
     zf = zipfile.ZipFile(io.BytesIO(res.content))
     rows = _read(zf, "custom_assets.csv")
-    assert rows[0][:3] == ["نام", "گروه", "ارزش (تومان)"]
-    assert [r[:3] for r in rows[1:]] == [["'=HYPERLINK(1)", "سایر", "1000"]]
+    assert rows[0][:4] == ["نام", "گروه", "ارزش (تومان)", "قیمت خرید (تومان)"]
+    assert [r[:4] for r in rows[1:]] == [["'=HYPERLINK(1)", "سایر", "1000", ""]]
     assert b"BOB-SECRET" not in b"".join(zf.read(n) for n in zf.namelist())
     holdings = _read(zf, "holdings.csv")
-    assert ["تتر", "2500", "تتر"] in holdings and ["ارزش خودرو (دستی)", "950000000", "تومان"] in holdings
+    assert ["تتر", "2500", "تتر", ""] in holdings and ["ارزش خودرو (دستی)", "950000000", "تومان", ""] in holdings
 
 
 def test_hard_delete_covers_custom_assets(alice):

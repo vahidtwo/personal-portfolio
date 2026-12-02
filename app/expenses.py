@@ -166,8 +166,8 @@ async def profile_delete_expense(
         return redirect_to_login(request)
     item = db.get(MonthlyExpense, expense_id)
     if item is None or item.user_id != user.id:
-        flash(request, "هزینهٔ ماهانه پیدا نشد.", error=True)
-        return RedirectResponse("/profile?tab=debts", status_code=303)
+        from app.debts import _not_found
+        return _not_found(request, "هزینهٔ ماهانه پیدا نشد.")
     db.delete(item)
     db.commit()
     from app.debts import saved_response

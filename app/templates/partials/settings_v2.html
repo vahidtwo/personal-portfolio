@@ -50,6 +50,21 @@
       </div>
       <div class="v2-actions"><button type="submit" class="btn btn-primary">ذخیرهٔ حساب</button></div>
     </form>
+    <div id="account-data" data-csrf="{{ csrf }}">
+      <form method="post" action="/profile/export" class="p6-export" id="data-export" data-export-form aria-labelledby="p6-export-h">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <div>
+          <h3 id="p6-export-h">دریافت داده‌های من</h3>
+          <p class="v2-desc">فایل zip شامل جدول‌های CSV؛ با اکسل باز می‌شود.</p>
+        </div>
+        <label class="p6-check"><input type="checkbox" name="include_salary" value="1"><span>حقوق ماهانه هم باشد</span></label>
+        <div class="p6-status bad" role="alert" data-export-error hidden>
+          <div class="grow"><strong>ساخت فایل انجام نشد</strong><div class="v2-desc">لطفاً دوباره امتحان کنید.</div></div>
+        </div>
+        <button type="submit" class="btn btn-primary p6-export-btn" data-export-btn>دریافت داده‌های من</button>
+      </form>
+      <div class="p6-closezone"><button type="button" class="p6-danger-link" data-close-open>حذف حساب</button></div>
+    </div>
   </section>
 
   <section class="v2-card" aria-labelledby="v2-sal" id="salary">

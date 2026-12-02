@@ -10,6 +10,8 @@ Safeguards:
 - backups: DATA_DIR/backups (dir 0700, files 0600); after a successful delete, files
   older than 30 days are pruned but the newest 10 are always kept
 - restore one user: scripts/restore_user.py
+- accounts closed by their owner are purged by purge_closed_accounts after the grace period: one user per
+  transaction, each with its own backup; a backup or disk failure stops the run and deletes nothing more
 """
 from __future__ import annotations
 
@@ -20,7 +22,7 @@ import secrets
 import shutil
 import sqlite3
 import time
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from sqlalchemy.orm import Session
@@ -218,6 +220,16 @@ def _raw_connect(db: Session) -> sqlite3.Connection:
     return conn
 
 
+def _delete_user_rows(conn: sqlite3.Connection, uid: int) -> None:
+    """Delete one user and every row that carries their user_id. Global tables (spend_categories) are never touched."""
+    conn.execute("DELETE FROM daily_spends WHERE user_id = ?", (uid,))
+    for table in _user_tables(conn):
+        if table in ("users", "daily_spends"):
+            continue
+        conn.execute(f'DELETE FROM "{table}" WHERE user_id = ?', (uid,))
+    conn.execute("DELETE FROM users WHERE id = ?", (uid,))
+
+
 def _before_commit_hook(conn: sqlite3.Connection) -> None:
     """Test seam: runs inside the locked transaction right before COMMIT."""
 
@@ -260,12 +272,7 @@ def delete_users(
                     f"پشتیبان‌گیری ناموفق بود؛ هیچ کاربری حذف نشد. ({type(exc).__name__})"
                 ) from exc
             for uid in ids:
-                conn.execute("DELETE FROM daily_spends WHERE user_id = ?", (uid,))
-                for table in _user_tables(conn):
-                    if table in ("users", "daily_spends"):
-                        continue
-                    conn.execute(f'DELETE FROM "{table}" WHERE user_id = ?', (uid,))
-                conn.execute("DELETE FROM users WHERE id = ?", (uid,))
+                _delete_user_rows(conn, uid)
             conn.execute(
                 "INSERT INTO admin_audit_log (actor_username, action, targets_json, counts_json, backup_filename, created_at) "
                 "VALUES (?, ?, ?, ?, ?, ?)",
@@ -290,3 +297,93 @@ def delete_users(
         pass
     db.expire_all()
     return current
+
+
+# ---- closed accounts (self-service close, purged after the grace period) ----------
+
+CLOSE_ACTOR = "system"
+CLOSE_ACTION = "close_account"
+
+
+def _purge_one(db: Session, uid: int, cutoff: datetime) -> str | None:
+    """Under ONE write lock: re-check, back up, delete this user only, audit, commit.
+
+    Returns the username, or None when the account is no longer due (restored, renamed to an admin, ...).
+    A backup or disk problem raises DeleteRefused and nothing is deleted.
+    """
+    db.rollback()
+    conn = _raw_connect(db)
+    try:
+        conn.execute("BEGIN IMMEDIATE")
+        try:
+            row = conn.execute("SELECT username, close_requested_at FROM users WHERE id = ?", (uid,)).fetchone()
+            if row is None or row[1] is None:
+                conn.execute("ROLLBACK")
+                return None
+            username, stamp = row
+            closed_at = datetime.fromisoformat(str(stamp))
+            if closed_at.tzinfo is None:
+                closed_at = closed_at.replace(tzinfo=timezone.utc)
+            if closed_at > cutoff or security.normalize_username(username) in security.ADMIN_USERNAMES:
+                conn.execute("ROLLBACK")
+                return None
+            counts = _sql_counts(conn, uid)
+            name = new_backup_name()
+            try:
+                _backup_from(conn, name)
+            except DeleteRefused:
+                raise
+            except Exception as exc:  # noqa: BLE001
+                raise DeleteRefused(f"پشتیبان‌گیری ناموفق بود؛ حساب حذف نشد. ({type(exc).__name__})") from exc
+            _delete_user_rows(conn, uid)
+            conn.execute(
+                "INSERT INTO admin_audit_log (actor_username, action, targets_json, counts_json, backup_filename, created_at) "
+                "VALUES (?, ?, ?, ?, ?, ?)",
+                (
+                    CLOSE_ACTOR, CLOSE_ACTION,
+                    json.dumps([{"id": uid, "username": username}], ensure_ascii=False),
+                    json.dumps({str(uid): counts}),
+                    name,
+                    datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S.%f"),
+                ),
+            )
+            _before_commit_hook(conn)
+            conn.execute("COMMIT")
+        except BaseException:
+            if conn.in_transaction:
+                conn.execute("ROLLBACK")
+            raise
+    finally:
+        conn.close()
+    return username
+
+
+def purge_closed_accounts(db: Session, now: datetime | None = None) -> list[str]:
+    """Hard-delete accounts closed more than the grace period ago, one at a time, each after its own backup.
+
+    The first backup or disk failure stops the run: nothing further is deleted until the next night.
+    """
+    from app.account_close import GRACE_DAYS
+
+    now = now or datetime.now(timezone.utc)
+    cutoff = now - timedelta(days=GRACE_DAYS)
+    db.rollback()
+    due = [
+        r[0]
+        for r in db.query(User.id)
+        .filter(User.close_requested_at.is_not(None), User.close_requested_at <= cutoff)
+        .order_by(User.id)
+        .all()
+    ]
+    purged: list[str] = []
+    for uid in due:
+        username = _purge_one(db, uid, cutoff)  # DeleteRefused propagates: stop the whole run
+        if username is not None:
+            purged.append(username)
+    if purged:
+        try:
+            prune_backups()
+        except Exception:  # noqa: BLE001 - pruning must never undo a finished delete
+            pass
+    db.expire_all()
+    return purged

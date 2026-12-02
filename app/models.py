@@ -47,6 +47,8 @@ class User(Base):
     mcp_token_hash: Mapped[str | None] = mapped_column(String(64), nullable=True, unique=True)
     car_fetched_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     last_login_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # NULL = active. Set = the user closed the account; it is purged after the grace period.
+    close_requested_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
     snapshots: Mapped[list["PortfolioSnapshot"]] = relationship(back_populates="user")

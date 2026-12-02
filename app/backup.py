@@ -177,6 +177,25 @@ def run_backup_locked() -> list[Path] | None:
         return run_backup()
 
 
+def purge_closed_accounts_job() -> list[str]:
+    """Hard-delete accounts whose close grace period ended. Runs only after a successful nightly backup."""
+    from app.db import SessionLocal
+    from app.user_delete import DeleteRefused, purge_closed_accounts
+
+    try:
+        with SessionLocal() as db:
+            purged = purge_closed_accounts(db)
+    except DeleteRefused as exc:
+        logger.error("Closed-account purge stopped, nothing more deleted: %s", exc)
+        return []
+    except Exception:
+        logger.exception("Closed-account purge failed")
+        return []
+    if purged:
+        logger.info("Closed-account purge removed %s account(s)", len(purged))
+    return purged
+
+
 async def nightly_worker() -> None:
     while True:
         await asyncio.sleep(seconds_until_next_run())
@@ -194,6 +213,7 @@ async def nightly_worker() -> None:
                         logger.info("Nightly spend cleanup removed %s expired rows", removed)
                 except Exception:
                     logger.exception("Nightly spend cleanup failed")
+                await asyncio.to_thread(purge_closed_accounts_job)
         except Exception:
             logger.exception("Nightly backup failed")
 

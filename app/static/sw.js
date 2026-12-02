@@ -102,6 +102,7 @@ const PRECACHE = [
   "/static/debts-page.js",
   "/static/spending-page.js",
   "/static/settings-page.js",
+  "/static/account-data.js",
   "/static/sms-offer.js",
   "/static/number-format.js",
   "/static/dashboard.js",

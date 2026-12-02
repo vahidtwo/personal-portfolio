@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}{{ document_title }}{% endblock %}
+{% block head %}
+<style>
+  .error-page {
+    text-align: center;
+    display: grid;
+    justify-items: center;
+    gap: 12px;
+    padding: 32px 16px 48px;
+    max-width: 28rem;
+    margin: 0 auto;
+  }
+  .error-page-code {
+    margin: 0;
+    font-size: clamp(48px, 16vw, 88px);
+    font-weight: 700;
+    line-height: 1;
+    color: var(--text-muted);
+  }
+  .error-page-title {
+    margin: 0;
+    font-size: 1.25rem;
+    font-weight: 700;
+  }
+  .error-page-body {
+    margin: 0;
+    color: var(--text-muted);
+    font-size: 15px;
+    line-height: 1.8;
+    max-width: 36ch;
+  }
+  .error-page .btn-primary {
+    margin-top: 8px;
+    min-height: 44px;
+    justify-content: center;
+  }
+</style>
+{% endblock %}
+{% block content %}
+<section class="error-page" role="alert">
+  <p class="error-page-code">{{ error_status | fa }}</p>
+  <h1 class="error-page-title">{{ error_title }}</h1>
+  <p class="error-page-body">{{ error_body }}</p>
+  <a class="btn btn-primary" href="{{ error_href }}">{{ error_button }}</a>
+</section>
+{% endblock %}

@@ -2819,9 +2819,6 @@ html[data-show-portfolio="1"] .dv-tile b[data-mask="portfolio"]{font-size:clamp(
 .dv-menu [role=menuitem]{display:flex;width:100%;min-height:44px;align-items:center;padding:0 12px;border:0;border-radius:10px;background:transparent;color:var(--text);font-family:inherit;font-size:14.5px;cursor:pointer;text-decoration:none;box-sizing:border-box;text-align:start}
 .dv-menu [role=menuitem]:hover,.dv-menu [role=menuitem]:focus-visible{background:color-mix(in srgb,var(--text) 7%,transparent)}
 .dv-menu .d{color:var(--danger-text)}
-.dv-banner{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:8px 8px 8px 14px;padding-inline-start:14px;margin:0 0 12px;border-radius:14px;background:var(--accent-muted);line-height:1.7;font-size:14px}
-[data-theme=light] .dv-banner{background:#dff5ee}
-.dv-banner span{flex:1;min-width:12em}.dv-banner form{margin:0}.dv-banner .btn{min-height:44px}
 .dv-loadfail{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:8px 14px;margin:0 0 12px;border-radius:14px;border:1px solid var(--danger-text);color:var(--text);line-height:1.7}
 .dv-loadfail[hidden]{display:none}.dv-loadfail span{flex:1;min-width:12em}.dv-loadfail .btn{min-height:44px}
 .dv-empty{text-align:center;padding:20px 8px;display:flex;flex-direction:column;align-items:center;gap:12px}
@@ -2873,8 +2870,8 @@ html[data-show-portfolio="1"] .dv-tile b[data-mask="portfolio"]{font-size:clamp(
   .dv-menu{top:100%}
 }
 /* debts v2 contrast: solid strip (no translucent fill under text); darker muted text in light theme */
-.dv-next,.dv-banner{background:#12302a}
-[data-theme=light] .dv-next,[data-theme=light] .dv-banner{background:#dff5ee}
+.dv-next{background:#12302a}
+[data-theme=light] .dv-next{background:#dff5ee}
 [data-theme=light] .dv-wrap :is(.dv-sub,.dv-cdesc,.dv-formula,.dv-hint,.dv-meta,.dv-row small,.dv-tile>span,.dv-tile small,.dv-empty p){color:#4f5868}
 .dv-summary a{min-width:44px;justify-content:center}
 .dv-skel-rows .dv-row{overflow:hidden}.dv-skel{max-width:100%}
@@ -3078,3 +3075,26 @@ html .stat.stat-usd .mc[hidden],.mc[hidden]{display:none}
 .acard-price .up-v, .arow-price .up-v { white-space: nowrap; }
 .acard-price { display: block; margin-top: 4px; font-size: 12.5px; line-height: 1.6; color: var(--text-muted); overflow-wrap: anywhere; }
 .acard-price bdi { white-space: nowrap; }
+/* ---- Phase 6 item 6: loan payment history ---- */
+.p6-hist{grid-column:1/-1;margin-top:4px;border-top:1px dashed rgba(244,246,251,.18);padding-top:4px}
+[data-theme=light] .p6-hist{border-top-color:rgba(15,18,25,.18)}
+.p6-hist-t{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;padding:0 4px;border:0;background:transparent;color:var(--text);font:600 14px/1.5 Vazirmatn,system-ui,sans-serif;cursor:pointer;text-align:start}
+.p6-hist-t svg{margin-inline-start:auto;transition:none;color:var(--text-muted)}
+.p6-hist-t[aria-expanded=true] svg{transform:rotate(180deg)}
+.p6-hist ol{list-style:none;margin:0 0 4px;padding:0}
+.p6-hist li{display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px;min-height:44px;padding:6px 4px;border-top:1px solid var(--border-subtle,var(--border));font-size:14px;line-height:1.7}
+.p6-hist li .dot{color:var(--text-muted)}
+.p6-hist li b{font-weight:600}
+.p6-hist li .amt{white-space:nowrap}
+.p6-hist li .when{color:var(--text-muted)}[data-theme=light] .p6-hist li .when,[data-theme=light] .p6-hist li .dot{color:#4f5868}
+.p6-hist li .p6-undo-row{margin-inline-start:auto;min-height:44px;padding:0 12px;border-radius:10px;border:1px solid rgba(244,246,251,.42);background:transparent;color:var(--accent-text);font:700 13.5px/1 Vazirmatn,system-ui,sans-serif;cursor:pointer}
+[data-theme=light] .p6-hist li .p6-undo-row{border-color:rgba(15,18,25,.52)}
+.p6-hist li.p6-new{background:color-mix(in srgb,var(--accent) 8%,transparent);border-radius:10px}
+.p6-hist .p6-hist-note,.p6-hist .p6-hist-empty{margin:4px 4px 8px;color:var(--text-muted);font-size:13px;line-height:1.7}
+[data-theme=light] .p6-hist .p6-hist-note,[data-theme=light] .p6-hist .p6-hist-empty{color:#4f5868}
+.p6-hist .p6-all{min-height:44px;margin:4px 0 6px;padding:0 14px;border-radius:12px;border:1px solid rgba(244,246,251,.42);background:transparent;color:var(--accent-text);font:700 14px/1 Vazirmatn,system-ui,sans-serif;cursor:pointer}
+[data-theme=light] .p6-hist .p6-all{border-color:rgba(15,18,25,.52)}
+.dv-group-h{margin:16px 0 0;font-size:13px;color:var(--text-muted);font-weight:600}
+@media (max-width:599px){.p6-hist li .when{flex-basis:100%;font-size:13px}.p6-hist li .dot.d2{display:none}.p6-hist li .p6-undo-row{flex-basis:100%;margin-inline-start:0;margin-top:2px}}
+.p6-hist [hidden]{display:none}
+[data-theme=light] .dv-group-h{color:#4f5868}

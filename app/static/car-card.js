@@ -117,6 +117,10 @@
     toastTimer = setTimeout(function () { toast.hidden = true; }, 10000);
   }
 
+  function repaintAmounts(f) {
+    f.querySelectorAll("[data-thousands]").forEach(function (i) { i.dispatchEvent(new Event("blur")); });
+  }
+
   function busy(btn, on) {
     if (!btn) return;
     if (on) {
@@ -142,16 +146,19 @@
     }
     if (form.hasAttribute("data-car-manual-form")) {
       var typed = window.NumberFa ? window.NumberFa.normalize(form.querySelector("#car-manual-value").value) : null;
-      if (typed === null || /^-/.test(typed || "")) { setErr("فقط عدد وارد کنید", manualBox); return; }
+      if (typed === null || /^-/.test(typed || "")) { setErr("فقط عدد وارد کنید", manualBox); repaintAmounts(form); return; }
       if (typed === "" || Number(typed) === 0) {
         var card = section.querySelector("[data-car-card]");
         if (card && card.getAttribute("data-car-state") === "manual") { manualBox.hidden = true; openBox("zero", returnFocus); }
         else setErr("ارزش امروز را وارد کنید.", manualBox);
+        repaintAmounts(form);
         return;
       }
     }
     busy(btn, true);
-    fetch(form.action, { method: "POST", body: new FormData(form), credentials: "same-origin", headers: { Accept: "application/json" } })
+    var body = new FormData(form);
+    if (form.hasAttribute("data-car-manual-form")) repaintAmounts(form);
+    fetch(form.action, { method: "POST", body: body, credentials: "same-origin", headers: { Accept: "application/json" } })
       .then(function (r) { return r.json().catch(function () { return { ok: false, message: "خطا؛ دوباره امتحان کنید." }; }); })
       .then(function (data) {
         busy(btn, false);

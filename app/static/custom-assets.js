@@ -31,6 +31,10 @@
     el.hidden = !msg;
     if (msg) input.setAttribute("aria-invalid", "true"); else input.removeAttribute("aria-invalid");
   }
+  // amount-input strips [data-thousands] to Latin on submit; we stay on the page, so paint it back.
+  function repaintAmounts() {
+    form.querySelectorAll("[data-thousands]").forEach(function (f) { f.dispatchEvent(new Event("blur")); });
+  }
   function closeAll() {
     sheet.hidden = true; zeroBox.hidden = true;
     if (returnFocus && document.contains(returnFocus)) returnFocus.focus();
@@ -148,7 +152,9 @@
   }
   function post(f, btn) {
     busy(btn, true);
-    return fetch(f.action, { method: "POST", body: new FormData(f), credentials: "same-origin", headers: { Accept: "application/json" } })
+    var body = new FormData(f);
+    if (f === form) repaintAmounts();
+    return fetch(f.action, { method: "POST", body: body, credentials: "same-origin", headers: { Accept: "application/json" } })
       .then(function (r) { return r.json().catch(function () { return { ok: false, message: "خطا؛ دوباره امتحان کنید." }; }); })
       .then(function (data) { busy(btn, false); return data; });
   }
@@ -162,11 +168,11 @@
     if (!name) { setErr("name", "نام را وارد کنید."); bad = true; }
     if (typed === null || /^-/.test(typed || "")) { setErr("value_toman", "فقط عدد وارد کنید"); bad = true; }
     else if (typed === "" || Number(typed) === 0) {
-      if (editing) { openZero(editing, returnFocus); return; } // «حذف این دارایی؟»
+      if (editing) { repaintAmounts(); openZero(editing, returnFocus); return; } // «حذف این دارایی؟»
       setErr("value_toman", "ارزش امروز را وارد کنید."); bad = true;
     }
-    if (bad) { (sheet.querySelector("[aria-invalid=true]") || nameInput).focus(); return; }
-    if (holdingsDirty() && !window.confirm("تغییرهای ذخیره‌نشدهٔ بالای صفحه از بین می‌رود. ادامه می‌دهید؟")) return;
+    if (bad) { repaintAmounts(); (sheet.querySelector("[aria-invalid=true]") || nameInput).focus(); return; }
+    if (holdingsDirty() && !window.confirm("تغییرهای ذخیره‌نشدهٔ بالای صفحه از بین می‌رود. ادامه می‌دهید؟")) { repaintAmounts(); return; }
     post(form, btn).then(function (data) {
       if (data.ok) { reload(); return; }
       var fields = data.fields || {};

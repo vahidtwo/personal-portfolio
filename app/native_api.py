@@ -24,6 +24,7 @@ from app.debts import debt_rows
 from app.formatting import format_toman, format_usd, format_share_label, format_qty, persian_digits, tehran_today
 from app.models import Debt, PortfolioSnapshot, User, utcnow
 from app.portfolio import ASSET_LABEL_FA, ASSET_META, build_portfolio, load_prices, unit_price_parts
+from app.third_party_tokens import bearer_token, find_by_token
 from app.security import (
     attach_session_cookie_deletion,
     csrf_token,
@@ -293,9 +294,9 @@ def _iso_utc(value: datetime | None) -> str | None:
 
 @router.get("/prices")
 async def api_prices(request: Request, db: Session = Depends(get_db)):
-    """Every stored market price, including assets this user does not hold."""
-    if get_authenticated_user(request, db) is None:
-        return _json({"error": "login required"}, status_code=401)
+    """Every stored market price. Only a third-party API key can read this."""
+    if find_by_token(db, bearer_token(request)) is None:
+        return _json({"error": "token required"}, status_code=401)
     stored = load_prices(db)
     order = [key for key in CHANDE_SYMBOLS if key in stored]
     order.extend(sorted(key for key in stored if key not in CHANDE_SYMBOLS))

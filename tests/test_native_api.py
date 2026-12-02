@@ -86,16 +86,19 @@ def test_prices_returns_every_stored_market_price(client):
 
     from app.db import SessionLocal
     from app.models import MarketPrice, utcnow
+    from app.third_party_tokens import create_token
 
     assert client.get("/api/prices").status_code == 401
     _signup(client)
+    assert client.get("/api/prices").status_code == 401
+    assert client.get("/api/prices", headers={"Authorization": "Bearer nope"}).status_code == 401
     db = SessionLocal()
     now = utcnow()
     db.merge(MarketPrice(symbol="usd", price_toman=Decimal("304700"), source_updated_at=None, fetched_at=now))
     db.merge(MarketPrice(symbol="gold", price_toman=Decimal("26719800.50"), source_updated_at="tgju", fetched_at=now))
-    db.commit()
+    _row, raw = create_token(db, "khodro45")
     db.close()
-    response = client.get("/api/prices")
+    response = client.get("/api/prices", headers={"Authorization": f"Bearer {raw}"})
     assert response.status_code == 200 and response.headers["cache-control"] == "no-store"
     rows = response.json()["prices"]
     assert [row["key"] for row in rows] == ["gold", "usd"]

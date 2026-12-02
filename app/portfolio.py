@@ -25,6 +25,7 @@ ASSET_ORDER = (
     "doge",
     "matic",
     "usd",
+    "eur",
     "cash",
     "car",
 )
@@ -44,6 +45,7 @@ ASSET_LABEL_FA = {
     "doge": "دوج‌کوین",
     "matic": "پالیگان",
     "usd": "دلار آمریکا",
+    "eur": "یورو",
     "cash": "نقد",
     "car": "خودرو",
 }
@@ -161,6 +163,14 @@ ASSET_META = {
         "qty_attr": "usd",
         "qty_places": 2,
     },
+    "eur": {
+        "name_fa": "یورو",
+        "name_en": "Euro",
+        "unit_fa": "EUR",
+        "unit_en": "EUR",
+        "qty_attr": "eur",
+        "qty_places": 2,
+    },
     "cash": {
         "name_fa": "نقد",
         "name_en": "Cash",
@@ -183,7 +193,7 @@ MANUAL_TOman_KEYS = frozenset({"cash"})
 
 
 UNIT_PRICE_EXCLUDED = frozenset({"cash", "car"})
-_UNIT_PRICE_UNIT = {"usd": "دلار"}
+_UNIT_PRICE_UNIT = {"usd": "دلار", "eur": "یورو"}
 
 
 def unit_price_parts(key: str, unit_price: Decimal | None) -> dict | None:

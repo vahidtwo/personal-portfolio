@@ -26,6 +26,7 @@ PRICES = {  # تومان
     "coin_quarter": 26_000_000,
     "btc": 6_900_000_000,
     "usd": 98_000,
+    "eur": 112_000,
     # not held by the demo user; priced so the page shows no «قیمت در دسترس نیست» warning
     "coin_bahar": 80_000_000,
     "coin_half": 44_000_000,

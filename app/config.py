@@ -23,10 +23,11 @@ CHANDE_URL = os.environ.get(
     "CHANDE_URL",
     "https://chande.net/api/v1/prices/current",
 )
-ARZBAN_PRICES_URL = os.environ.get(
-    "ARZBAN_PRICES_URL",
-    "https://fm5.ir/api/v1/prices",
-)
+BONBAST_URL = os.environ.get("BONBAST_URL", "https://www.bonbast.com/")
+TGJU_URL = os.environ.get("TGJU_URL", "https://call1.tgju.org/ajax.json")
+NAVASAN_URL = os.environ.get("NAVASAN_URL", "https://api.navasan.tech/latest/")
+# Free key from Telegram @navasan_contact_bot (120 requests/month). Empty = navasan backup skipped.
+NAVASAN_API_KEY = os.environ.get("NAVASAN_API_KEY", "")
 PRICE_REFRESH_HOURS = int(os.environ.get("PRICE_REFRESH_HOURS", "1"))
 PRICE_MANUAL_REFRESH_MINUTES = int(os.environ.get("PRICE_MANUAL_REFRESH_MINUTES", "5"))
 ENABLE_INTERNAL_SCHEDULER = os.environ.get("ENABLE_INTERNAL_SCHEDULER", "1") == "1"

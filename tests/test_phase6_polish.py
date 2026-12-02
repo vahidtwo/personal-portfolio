@@ -77,7 +77,7 @@ def test_api_home_rows_carry_unit_price(client, no_network):
 
 def test_no_bare_api_in_user_facing_copy(client):
     html = client.get("/").text
-    assert "API عمومی" not in html and "رابط عمومی ارزبان" in html
+    assert "API عمومی" not in html and "tgju.org" in html
     for path in ("app/templates/landing.html", "app/templates/partials/price_sources.html"):
         assert "API عمومی" not in (ROOT / path).read_text(encoding="utf-8")
 

@@ -19,6 +19,7 @@ from app.native_api import router as native_api_router
 from app.native_tabs_api import router as native_tabs_api_router
 from app.static_gzip import StaticGZipMiddleware
 
+from app.admin_third_parties import router as admin_third_parties_router
 from app.admin_users import router as admin_users_router
 from app.assets_page import router as assets_router
 from app.car_routes import router as car_router
@@ -219,6 +220,7 @@ app.include_router(native_tabs_api_router)
 app.include_router(dashboard_router)
 app.include_router(amounts_router)
 app.include_router(admin_users_router)
+app.include_router(admin_third_parties_router)
 app.include_router(db_admin_router)
 app.include_router(admin_categories_router)
 app.include_router(mcp_router)

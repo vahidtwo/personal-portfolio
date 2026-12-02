@@ -7,7 +7,7 @@ to the session (`GET /api/auth/csrf`) sent back in the `X-CSRF-Token` header. `/
 from __future__ import annotations
 
 import logging
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 
 from fastapi import APIRouter, Depends, Request
@@ -17,12 +17,14 @@ from sqlalchemy.orm import Session
 from app import rate_limit, security
 from app import dashboard as dash
 from app import unified_auth as ua
+from app.chande import CHANDE_SYMBOLS
 from app.db import get_db
 from app.config import PRICE_MANUAL_REFRESH_MINUTES
 from app.debts import debt_rows
 from app.formatting import format_toman, format_usd, format_share_label, format_qty, persian_digits, tehran_today
 from app.models import Debt, PortfolioSnapshot, User, utcnow
 from app.portfolio import ASSET_LABEL_FA, ASSET_META, build_portfolio, load_prices, unit_price_parts
+from app.third_party_tokens import bearer_token, find_by_token
 from app.security import (
     SESSION_PW_KEY,
     password_stamp,
@@ -239,12 +241,12 @@ async def api_home(request: Request, db: Session = Depends(get_db)):
         share = (row.value_toman / total * Decimal("100")).quantize(Decimal("0.1"))
         chip, _sort = dash.asset_week_change(row, week_prices)
         places = ASSET_META[row.key]["qty_places"]
-        qty = (format_usd(row.quantity, fixed=True) if row.key == "usd"
+        qty = (format_usd(row.quantity, fixed=True) if row.key in ("usd", "eur")
                else format_qty(row.quantity, places if row.key not in ("car", "cash") else 0))
         spark = dash.sparkline(row.key, row.name_fa, trends.get(row.key, []), chip, 72)
         rows.append({
             "key": row.key, "name_fa": row.name_fa,
-            "quantity_label": qty, "unit_fa": "دلار" if row.key == "usd" else row.unit_fa,
+            "quantity_label": qty, "unit_fa": {"usd": "دلار", "eur": "یورو"}.get(row.key, row.unit_fa),
             "value_label": format_toman(row.value_toman), "share_label": format_share_label(share),
             "share": float(share), "chip": chip, "has_price": row.unit_price is not None,
             "unit_price": unit_price_parts(row.key, row.unit_price),
@@ -276,4 +278,41 @@ async def api_home(request: Request, db: Session = Depends(get_db)):
         "rows": rows,
         "empty": not rows and debt_total == 0,
         "generated_at": now.isoformat(),
+    })
+
+
+def _plain_decimal(value: Decimal) -> str:
+    text = format(Decimal(value), "f")
+    if "." in text:
+        text = text.rstrip("0").rstrip(".")
+    return text
+
+
+def _iso_utc(value: datetime | None) -> str | None:
+    if value is None:
+        return None
+    if value.tzinfo is None:
+        value = value.replace(tzinfo=timezone.utc)
+    return value.isoformat()
+
+
+@router.get("/prices")
+async def api_prices(request: Request, db: Session = Depends(get_db)):
+    """Every stored market price. Only a third-party API key can read this."""
+    if find_by_token(db, bearer_token(request)) is None:
+        return _json({"error": "token required"}, status_code=401)
+    stored = load_prices(db)
+    order = [key for key in CHANDE_SYMBOLS if key in stored]
+    order.extend(sorted(key for key in stored if key not in CHANDE_SYMBOLS))
+    return _json({
+        "prices": [
+            {
+                "key": key,
+                "symbol": CHANDE_SYMBOLS.get(key),
+                "price_toman": _plain_decimal(stored[key].price_toman),
+                "source_updated_at": stored[key].source_updated_at,
+                "fetched_at": _iso_utc(stored[key].fetched_at),
+            }
+            for key in order
+        ],
     })

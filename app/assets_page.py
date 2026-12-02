@@ -26,11 +26,11 @@ router = APIRouter()
 # the old profile assets form appears exactly once (tests/test_assets_page.py checks this).
 ASSET_GROUPS = (
     ("gold", "طلا و سکه", ("gold", "coin_emami", "coin_bahar", "coin_half", "coin_quarter", "coin_gram", "silver")),
-    ("fx", "ارز و نقد", ("usd", "cash")),
+    ("fx", "ارز و نقد", ("usd", "eur", "cash")),
     ("crypto", "رمزارز", ("btc", "ada", "eth", "sol", "doge", "matic")),
 )
 # Unit shown inside the quantity box (the dashboard keeps ASSET_META units).
-_UNIT_OVERRIDE = {"usd": "دلار"}
+_UNIT_OVERRIDE = {"usd": "دلار", "eur": "یورو"}
 _LATIN_UNIT = frozenset({"btc", "ada", "eth", "sol", "doge", "matic"})
 
 

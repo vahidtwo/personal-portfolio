@@ -11,9 +11,9 @@
 <section class="card sp-sum" aria-labelledby="sp-h" data-sp-sum>
   <h1 id="sp-h">خرج‌ها</h1>
   <div class="sp-mnav">
-    <a href="/dashboard?tab=daily&jy={{ daily_prev_year }}&jm={{ daily_prev_month }}" aria-label="ماه قبل" data-sp-month><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></a>
+    <a href="/dashboard?tab=daily&jy={{ daily_prev_year }}&jm={{ daily_prev_month }}" aria-label="ماه قبل" class="rtl-arrow rtl-arrow-back" data-sp-month><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></a>
     <strong aria-live="polite" data-sp-title>{{ daily_month_title }}</strong>
-    <a href="/dashboard?tab=daily&jy={{ daily_next_year }}&jm={{ daily_next_month }}" aria-label="ماه بعد" data-sp-month><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M15 6l-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></a>
+    <a href="/dashboard?tab=daily&jy={{ daily_next_year }}&jm={{ daily_next_month }}" aria-label="ماه بعد" class="rtl-arrow rtl-arrow-fwd" data-sp-month><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M15 6l-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></a>
   </div>
   {% if daily_has_any %}
   <div class="sp-tiles{% if not daily_is_current_month %} one{% endif %}">

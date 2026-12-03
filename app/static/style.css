@@ -3214,6 +3214,14 @@ html .stat.stat-usd .mc[hidden],.mc[hidden]{display:none}
 .p6-meta{display:block;color:var(--text-muted);font-size:12.5px;line-height:1.6}[data-theme=light] .p6-meta{color:#4f5868}
 .p6-stale{display:block;color:var(--warn-text);font-size:12.5px;font-weight:600;line-height:1.6}
 .car-v2 .car-stale{margin:0}
+.p6-gl{display:block;font-size:12.5px;font-weight:600;line-height:1.6}
+.p6-gl.gain-positive{color:var(--success)}
+.p6-gl.gain-negative,.gain-negative{color:var(--danger-text)}
+.arow-buy{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin-top:6px;font-size:12.5px;color:var(--text-muted)}
+.arow-buy label{font-weight:600;color:var(--text)}
+.arow-buy input{flex:1;min-width:7rem;min-height:36px;border:1px solid rgba(244,246,251,.42);border-radius:10px;padding:0 10px;background:var(--bg-elevated);color:var(--text);font:inherit;direction:ltr}
+[data-theme=light] .arow-buy input{border-color:rgba(15,18,25,.52)}
+.arow-buy .u{color:var(--text-muted)}
 .p6-cname{cursor:default;overflow-wrap:anywhere}
 .p6-cval{text-decoration:none;color:var(--text);justify-content:flex-end;min-height:46px;cursor:pointer;font-size:15px}
 .p6-cval .num{flex:1;min-width:0;text-align:right;direction:ltr;unicode-bidi:isolate;font-weight:700;white-space:nowrap;overflow-wrap:normal}

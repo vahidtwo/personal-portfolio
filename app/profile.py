@@ -21,12 +21,18 @@ from app.jobs import refresh_prices_and_snapshot_user, refresh_user_sanjeh_car, 
 from app import rate_limit
 from app.firebase_push import firebase_admin_ready, send_push_to_user
 from app.mcp_http import hash_mcp_token
-from app.models import Debt, User, utcnow
+from app.models import BUY_PRICE_KEYS, Debt, User, utcnow
 from app.sanjeh import SanjehAuthError
 from app.push_routes import TEST_BODY as PUSH_TEST_BODY
 from app.push_routes import TEST_LIMIT as PUSH_TEST_LIMIT
 from app.push_routes import TEST_WINDOW_SECONDS as PUSH_TEST_WINDOW_SECONDS
-from app.number_input import FIELD_ERROR_SHORT_FA, field_error_message, quantity_error, to_latin_digits
+from app.number_input import (
+    FIELD_ERROR_SHORT_FA,
+    field_error_message,
+    parse_decimal_text,
+    quantity_error,
+    to_latin_digits,
+)
 from app.security import (
     get_authenticated_user,
     redirect_to_login,
@@ -432,6 +438,22 @@ async def profile_save(
     usdt: str | None = Form(None),
     cash_toman: str | None = Form(None),
     cash_toman_keep: str = Form(""),
+    gold_grams_buy: str | None = Form(None),
+    coin_emami_buy: str | None = Form(None),
+    coin_bahar_buy: str | None = Form(None),
+    coin_half_buy: str | None = Form(None),
+    coin_quarter_buy: str | None = Form(None),
+    coin_gram_buy: str | None = Form(None),
+    silver_grams_buy: str | None = Form(None),
+    btc_buy: str | None = Form(None),
+    ada_buy: str | None = Form(None),
+    eth_buy: str | None = Form(None),
+    sol_buy: str | None = Form(None),
+    doge_buy: str | None = Form(None),
+    matic_buy: str | None = Form(None),
+    usd_buy: str | None = Form(None),
+    eur_buy: str | None = Form(None),
+    usdt_buy: str | None = Form(None),
     next_url: str = Form("", alias="next"),
     csrf: str = Form(""),
     db: Session = Depends(get_db),
@@ -463,9 +485,17 @@ async def profile_save(
         "usdt": usdt,
         "cash_toman": cash_toman,
     }
+    posted_buy = {
+        "gold_grams": gold_grams_buy, "coin_emami": coin_emami_buy, "coin_bahar": coin_bahar_buy,
+        "coin_half": coin_half_buy, "coin_quarter": coin_quarter_buy, "coin_gram": coin_gram_buy,
+        "silver_grams": silver_grams_buy, "btc": btc_buy, "ada": ada_buy, "eth": eth_buy, "sol": sol_buy,
+        "doge": doge_buy, "matic": matic_buy, "usd": usd_buy, "eur": eur_buy, "usdt": usdt_buy,
+    }
     # A field that is not in the post keeps its stored value; only the fields sent are validated and saved.
     # An empty value that is sent still means zero, as before.
     sent = [name for name in HOLDING_FORM_FIELDS if posted[name] is not None]
+    # «قیمت خرید»: a field sent empty means «no cost basis» (clear it), unlike the quantity fields above.
+    sent_buy = [name for name in BUY_PRICE_KEYS if posted_buy.get(name) is not None]
     stored = _stored_holdings(user)
     form = {name: (posted[name] if posted[name] is not None else stored[name]) for name in HOLDING_FORM_FIELDS}
     # the error page shows the same values as before this rule: what was typed, or «0» for a field not sent
@@ -481,17 +511,24 @@ async def profile_save(
         reason = quantity_error(form[name], 2 if name == "cash_toman" else 8)
         if reason:
             reasons[name] = reason
+    for name in sent_buy:
+        reason = quantity_error(posted_buy[name], 2)
+        if reason:
+            reasons[f"{name}_buy"] = reason
     if reasons:
         from app.assets_page import render_assets
 
         summary = "یکی از مقادیر وارد شده نامعتبر است"
-        fields = {k: field_error_message(r, 2 if k == "cash_toman" else 8) for k, r in reasons.items()}
+        fields = {k: field_error_message(r, 2 if k == "cash_toman" or k.endswith("_buy") else 8)
+                 for k, r in reasons.items()}
         if wants_json:
             return JSONResponse({"ok": False, "error": summary, "fields": fields, "reasons": reasons}, status_code=422)
         return render_assets(request, db, user, form=shown, error=summary, field_errors=fields,
                              field_short={k: FIELD_ERROR_SHORT_FA[r] for k, r in reasons.items()})
     for name in sent:
         setattr(user, name, parse_decimal(form[name], field=name))
+    for name in sent_buy:
+        user.set_holding_buy(name, parse_decimal_text(posted_buy[name]))
     # the Sanjeh token is no longer part of this form: car card v2 uses /assets/car/* (app/car_routes.py)
     sanjeh_warning = None
     db.commit()

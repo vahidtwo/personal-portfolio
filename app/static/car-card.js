@@ -60,6 +60,13 @@
       var plain = cardVal && cardVal.getAttribute("data-value");
       input.value = plain && plain !== "0" ? plain : "";
       input.dispatchEvent(new Event("blur")); // amount-input paints «۹۵۰٬۰۰۰٬۰۰۰»
+      var buyInput = manualBox.querySelector("#car-manual-buy");
+      var card = section.querySelector("[data-car-card]");
+      var buyPlain = card && card.getAttribute("data-car-buy");
+      if (buyInput) {
+        buyInput.value = buyPlain || "";
+        buyInput.dispatchEvent(new Event("blur"));
+      }
       setErr("", manualBox);
       manualBox.hidden = false;
       input.focus();

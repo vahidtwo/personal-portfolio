@@ -46,14 +46,16 @@ def test_old_profile_assets_urls_redirect_to_assets_and_keep_login(client, no_ne
 
 
 def test_every_asset_field_of_the_save_handler_is_on_the_page(client, no_network):
+    from app.models import BUY_PRICE_KEYS
     from app.profile import profile_save
     _register(client)
     form = _assets_form(client.get("/assets").text)
     handler_fields = set(inspect.signature(profile_save).parameters) - {"request", "background_tasks", "db", "csrf", "clear_sanjeh", "next_url", "cash_toman_keep"}
+    buy_fields = {f"{k}_buy" for k in BUY_PRICE_KEYS}
     # usdt is offered only while a price feed carries it (tests/test_p6_04_asset_types.py covers it)
-    assert handler_fields == set(QTY_FIELDS) | {"usdt"}  # Sanjeh token moved to /assets/car/connect (car card v2)
-    handler_fields -= {"usdt"}
-    for name in handler_fields:
+    assert handler_fields == set(QTY_FIELDS) | {"usdt"} | buy_fields  # Sanjeh token moved to /assets/car/connect (car card v2)
+    qty_on_page = (set(QTY_FIELDS) | {"usdt"} | buy_fields) - {"usdt", "usdt_buy"}
+    for name in qty_on_page:
         assert form.count(f'name="{name}"') == 1, name
     assert 'name="csrf"' in form
     assert '<input type="hidden" name="next" value="/assets">' in form
@@ -64,6 +66,7 @@ def test_every_asset_field_of_the_save_handler_is_on_the_page(client, no_network
     for name in QTY_FIELDS:
         assert re.search(rf'<input name="{name}" (?:value=""|data-amt-attr="value=input-{name}") placeholder="۰" inputmode="decimal" dir="ltr"', form), name
     assert re.search(r'<input name="cash_toman"[^>]*data-thousands', form)
+    assert 'data-asset-buy' in form and 'name="btc_buy"' in form
 
 
 def test_new_user_sees_add_chips_and_held_rows_hide_their_chip(client, no_network):

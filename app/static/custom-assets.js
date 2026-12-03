@@ -9,6 +9,7 @@
   var form = sheet.querySelector("[data-custom-form]");
   var nameInput = sheet.querySelector("#custom-name");
   var valueInput = sheet.querySelector("#custom-value");
+  var buyInput = sheet.querySelector("#custom-buy");
   var countEl = sheet.querySelector("[data-custom-count]");
   var zeroForm = zeroBox.querySelector("[data-custom-delete-form]");
   var returnFocus = null, menu = null, toastTimer = null, editing = null;
@@ -25,11 +26,13 @@
   }
   function setErr(field, msg) {
     var el = sheet.querySelector('[data-custom-err="' + field + '"]');
-    var input = field === "name" ? nameInput : valueInput;
+    var input = field === "name" ? nameInput : (field === "buy_price" ? buyInput : valueInput);
     if (!el) return;
     el.textContent = msg || "";
     el.hidden = !msg;
-    if (msg) input.setAttribute("aria-invalid", "true"); else input.removeAttribute("aria-invalid");
+    if (input) {
+      if (msg) input.setAttribute("aria-invalid", "true"); else input.removeAttribute("aria-invalid");
+    }
   }
   // amount-input strips [data-thousands] to Latin on submit; we stay on the page, so paint it back.
   function repaintAmounts() {
@@ -62,7 +65,11 @@
     var plain = row ? row.getAttribute("data-value") : ""; // filled only while amounts are shown
     valueInput.value = plain && plain !== "0" ? plain : "";
     valueInput.dispatchEvent(new Event("blur"));
-    setErr("name", ""); setErr("value_toman", "");
+    if (buyInput) {
+      buyInput.value = row ? (row.getAttribute("data-buy") || "") : "";
+      buyInput.dispatchEvent(new Event("blur"));
+    }
+    setErr("name", ""); setErr("value_toman", ""); setErr("buy_price", "");
     count();
     sheet.hidden = false;
     (mode === "edit" ? valueInput : nameInput).focus();
@@ -130,6 +137,7 @@
   });
   nameInput.addEventListener("input", function () { count(); if (nameInput.value.trim()) setErr("name", ""); });
   valueInput.addEventListener("input", function () { setErr("value_toman", ""); });
+  if (buyInput) buyInput.addEventListener("input", function () { setErr("buy_price", ""); });
 
   function busy(btn, on) {
     if (on) {
@@ -176,7 +184,9 @@
     post(form, btn).then(function (data) {
       if (data.ok) { reload(); return; }
       var fields = data.fields || {};
-      Object.keys(fields).forEach(function (k) { setErr(k === "value_toman" ? "value_toman" : "name", fields[k]); });
+      Object.keys(fields).forEach(function (k) {
+        setErr(k === "value_toman" || k === "buy_price" || k === "name" || k === "group_key" ? k : "name", fields[k]);
+      });
       if (!Object.keys(fields).length) setErr("value_toman", data.message || "ذخیره نشد؛ دوباره امتحان کنید.");
     }).catch(function () { busy(btn, false); form.submit(); });
   });

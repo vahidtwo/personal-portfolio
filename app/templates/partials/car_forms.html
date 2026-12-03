@@ -54,6 +54,9 @@
              data-thousands data-max-decimals="0" aria-describedby="car-manual-err car-manual-hint"{% if car_open == "manual" and car_err_manual %} aria-invalid="true"{% endif %}><span class="u">تومان</span></div>
       <p class="car-err" id="car-manual-err" data-car-err {% if not (car_open == "manual" and car_err_manual) %}hidden{% endif %}>{{ car_err_manual or "" }}</p>
       <p class="car-hint" id="car-manual-hint">این عدد خودکار به‌روز نمی‌شود. هر وقت خواستید ویرایشش کنید.</p>
+      <label class="car-field" for="car-manual-buy"><span>قیمت خرید (تومان، اختیاری)</span></label>
+      <div class="p6-inp"><input name="buy_price" id="car-manual-buy" inputmode="numeric" dir="ltr" placeholder="۰"
+             data-thousands data-max-decimals="0"><span class="u">تومان</span></div>
       <div class="acts">
         <a class="btn btn-ghost" href="/assets#group-car" data-car-close>انصراف</a>
         <button type="submit" class="btn btn-primary" data-busy="در حال ذخیره…">ذخیره</button>

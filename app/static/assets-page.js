@@ -10,6 +10,7 @@
   var countEl = form.querySelector("[data-dirty-count]");
   var totalEl = form.querySelector("[data-assets-total]");
   var inputs = Array.prototype.slice.call(form.querySelectorAll("[data-asset-input]"));
+  var buyInputs = Array.prototype.slice.call(form.querySelectorAll("[data-asset-buy]"));
   var extras = Array.prototype.slice.call(form.querySelectorAll("[data-assets-extra]"));
   var revealed = [];
   var submitting = false;
@@ -30,9 +31,29 @@
     return out;
   }
 
+  // «قیمت خرید» is optional: empty stays empty (cleared / unset), not collapsed to "0".
+  function buyCanon(text) {
+    var t = NF.normalize(text);
+    if (t === null) return null;
+    if (t === "") return "";
+    var neg = t.charAt(0) === "-";
+    t = t.replace(/^[+-]/, "");
+    var parts = t.split(".");
+    var ip = (parts[0] || "0").replace(/^0+(?=\d)/, "") || "0";
+    var fp = (parts[1] || "").replace(/0+$/, "");
+    var out = fp ? ip + "." + fp : ip;
+    if (neg && out !== "0") return null;
+    return out;
+  }
+
   function isChanged(input) {
     var now = canon(input.value);
     return now === null || now !== canon(input.defaultValue);
+  }
+
+  function buyChanged(input) {
+    var now = buyCanon(input.value);
+    return now === null || now !== buyCanon(input.defaultValue);
   }
 
   function rowOf(input) { return input.closest("[data-asset-row]"); }
@@ -76,12 +97,13 @@
   document.addEventListener("amounts:filled", function () {
     form.querySelectorAll("[data-amt-keep]").forEach(function (el) { el.remove(); });
     inputs.forEach(function (input) { input.defaultValue = input.getAttribute("value") || ""; });
+    buyInputs.forEach(function (input) { input.defaultValue = input.getAttribute("value") || ""; });
     refresh();
   });
   if (window.Amounts) window.Amounts.need();
 
   function dirtyCount() {
-    var n = inputs.filter(isChanged).length;
+    var n = inputs.filter(isChanged).length + buyInputs.filter(buyChanged).length;
     extras.forEach(function (el) {
       if (el.type === "checkbox" ? el.checked : el.value.trim() !== "") n += 1;
     });
@@ -128,6 +150,7 @@
     form.reset(); // back to the values that were loaded
     form.dispatchEvent(new Event("assets:reset"));
     inputs.forEach(function (input) { input.dispatchEvent(new Event("blur")); });
+    buyInputs.forEach(function (input) { input.dispatchEvent(new Event("blur")); });
     revealed.forEach(function (item) {
       item.row.hidden = true;
       item.chip.hidden = false;

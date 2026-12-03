@@ -17,7 +17,14 @@ from app.db import get_db
 from app.formatting import format_toman, format_when
 from app.custom_assets import is_stale, manual_meta, pending_undo
 from app.models import CUSTOM_GROUPS
-from app.portfolio import ASSET_META, CUSTOM_GROUP_LABEL_FA, OPTIONAL_PRICE_KEYS, build_portfolio, load_prices, unit_price_parts
+from app.portfolio import (
+    ASSET_META,
+    CUSTOM_GROUP_LABEL_FA,
+    OPTIONAL_PRICE_KEYS,
+    build_portfolio,
+    load_prices,
+    unit_price_parts,
+)
 from app.security import get_authenticated_user, redirect_to_login
 from app.car_routes import ERR_EMPTY, ERR_FAILED, ERR_REJECTED, car_context
 from app.web import pop_flash, render
@@ -66,6 +73,7 @@ def assets_context(user, db: Session, form: dict[str, str], saved: dict[str, str
             manual = key == "cash"
             price = Decimal("1") if manual else row.unit_price
             subtotal += row.value_toman
+            gain = row.gain_toman
             rows.append(
                 {
                     "key": key,
@@ -84,6 +92,13 @@ def assets_context(user, db: Session, form: dict[str, str], saved: dict[str, str
                     "unit_price": unit_price_parts(key, row.unit_price),
                     "value_plain": _plain(row.value_toman),
                     "value_label": format_toman(row.value_toman) if price is not None else None,
+                    # «قیمت خرید»: cash has no cost basis (it is money, not a holding with a buy price)
+                    "buy_field": None if manual else f"{field}_buy",
+                    "buy_plain": None if manual else _plain(row.buy_total_toman),
+                    "buy_label": None if (manual or row.buy_total_toman is None) else format_toman(row.buy_total_toman),
+                    "gain_plain": None if manual else _plain(gain),
+                    "gain_label": None if (manual or gain is None) else format_toman(abs(gain)),
+                    "gain_sign": None if (manual or gain is None) else ("pos" if gain >= 0 else "neg"),
                 }
             )
         groups.append(
@@ -106,6 +121,9 @@ def assets_context(user, db: Session, form: dict[str, str], saved: dict[str, str
             "value_label": format_toman(c.value_toman),
             "meta": manual_meta(c.updated_at),
             "stale": is_stale(c.updated_at),
+            "buy_plain": _plain(c.buy_total_toman),
+            "gain_label": format_toman(abs(c.gain_toman)) if c.gain_toman is not None else None,
+            "gain_sign": None if c.gain_toman is None else ("pos" if c.gain_toman >= 0 else "neg"),
         }
         for c in view.custom_rows
     ]
@@ -183,7 +201,8 @@ def _custom_sheet(request: Request, user) -> dict:
     undo = pending_undo(user.id)
     return {
         "custom_open": "edit" if (mode == "edit" and edit) else ("add" if mode == "add" else None),
-        "custom_edit": {"id": edit.id, "name": edit.name, "group_key": edit.group_key} if edit else None,
+        "custom_edit": ({"id": edit.id, "name": edit.name, "group_key": edit.group_key,
+                        "buy_plain": _plain(edit.buy_total_toman)} if edit else None),
         "custom_zero": ({"id": edit.id, "name": edit.name,
                          "value_label": format_toman(Decimal(edit.value_toman or 0))}
                         if (q.get("custom_zero") and edit) else None),

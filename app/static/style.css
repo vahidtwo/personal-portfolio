@@ -1957,6 +1957,7 @@ textarea::placeholder { color: var(--text-muted); opacity: 1; }
     -webkit-backdrop-filter: blur(20px) saturate(1.3);
     backdrop-filter: blur(20px) saturate(1.3);
     transition: transform 0.2s ease, visibility 0.2s;
+    overflow: hidden; /* keep labels inside the bar so they never paint over sticky CTAs above */
   }
   .main-nav-item {
     flex-direction: column;
@@ -1979,6 +1980,14 @@ textarea::placeholder { color: var(--text-muted); opacity: 1; }
   .has-main-nav .pwa-offline-toast { bottom: calc(var(--main-nav-h) + 16px + env(safe-area-inset-bottom)); }
   /* Keyboard open: never float over the form. */
   html.is-typing .main-nav { transform: translateY(110%); visibility: hidden; }
+  /* B4: sheets/dialogs own the bottom edge — hide the tab bar so sticky save / add-loan CTAs are not covered. */
+  body:has(.v2-dlg) .main-nav,
+  body:has(.dv-scrim:not([hidden])) .main-nav,
+  body:has(.sp-scrim:not([hidden])) .main-nav,
+  body:has(.v2-scrim:not([hidden])) .main-nav,
+  body:has(.p6-scrim:not([hidden])) .main-nav,
+  body:has(.car-scrim) .main-nav,
+  body:has(.sp-form.open) .main-nav { transform: translateY(110%); visibility: hidden; }
 }
 
 @media (max-width: 899px) and (prefers-reduced-motion: reduce) {
@@ -2378,7 +2387,7 @@ html[data-show-portfolio="1"] .net-line div { flex-wrap: wrap; } /* only when sh
 .asset-chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .asset-group .sanjeh-block { margin-top: 0; }
 .asset-group .sanjeh-block .label-row { flex-wrap: wrap; }
-.assets-save-bar { display: flex; align-items: center; gap: 10px; z-index: 50; }
+.assets-save-bar { display: flex; align-items: center; gap: 10px; z-index: 56; } /* above .main-nav (55) */
 .assets-save-bar[hidden] { display: none; }
 .assets-dirty { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; color: var(--warn); font-size: 12.5px; }
 .assets-dirty-dot { width: 8px; height: 8px; flex: none; border-radius: 50%; background: var(--warn); }
@@ -2655,7 +2664,7 @@ body.sp-locked{overflow:hidden}
   .sp-form.open .form-actions{position:sticky;bottom:-16px;z-index:3;display:flex;gap:12px;margin:8px -18px -16px;padding:12px 18px calc(12px + env(safe-area-inset-bottom));background:var(--surface-solid,#11131a);border-top:1px solid var(--border);flex-direction:row!important}
   [data-theme=light] .sp-form.open .form-actions{background:#fff}
   .sp-form.open .form-actions .btn{flex:1;justify-content:center;min-height:48px}
-  .sp-addbar{position:fixed;inset-inline:0;bottom:calc(var(--main-nav-h,56px) + env(safe-area-inset-bottom));padding:10px 16px;background:linear-gradient(to top,var(--bg) 62%,transparent);z-index:45}
+  .sp-addbar{position:fixed;inset-inline:0;bottom:calc(var(--main-nav-h,56px) + env(safe-area-inset-bottom));padding:10px 16px;background:linear-gradient(to top,var(--bg) 62%,transparent);z-index:56} /* above .main-nav (55) */
   .sp-addbar .btn{width:100%;justify-content:center;min-height:48px;gap:8px}
   .sp-addbar .sp-future-hint{margin:0 0 8px;text-align:center}
 }
@@ -3048,7 +3057,8 @@ html[data-show-portfolio="1"] .stat.stat-usd .mc{display:block}
 @media (prefers-reduced-motion:no-preference){.v2-spin{animation:dvr .8s linear infinite}}
 #settings-v2 .btn[aria-disabled=true]{opacity:.85;cursor:progress}
 .v2-dlg-back{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:200}
-.v2-dlg{position:fixed;z-index:201;inset:auto 16px 16px 16px;max-width:440px;margin:0 auto;background:var(--surface-solid,#11131a);border:1px solid var(--border);border-radius:20px;padding:20px;display:grid;gap:12px;color:var(--text)}
+/* B4: on narrow phones sit above the home-indicator; tab bar is hidden while .v2-dlg is open (see main-nav :has). */
+.v2-dlg{position:fixed;z-index:201;inset:auto 16px calc(16px + env(safe-area-inset-bottom)) 16px;max-width:440px;margin:0 auto;background:var(--surface-solid,#11131a);border:1px solid var(--border);border-radius:20px;padding:20px;display:grid;gap:12px;color:var(--text)}
 [data-theme=light] .v2-dlg{background:#fff}
 @media (min-width:600px){.v2-dlg{inset:auto;top:50%;left:50%;transform:translate(-50%,-50%);width:440px;box-sizing:border-box}}
 .v2-dlg h2{margin:0;font-size:18px}.v2-dlg p{margin:0;line-height:1.8;font-size:14.5px}

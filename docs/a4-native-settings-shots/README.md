@@ -5,11 +5,11 @@ Not device APK captures; for design Pass gate only.
 
 | File | Theme | State |
 |------|-------|-------|
-| 01-light-main.png | light | تنظیمات main: اعلان‌ها trailing روشن + توکن MCP trailing فعال |
+| 01-light-main.png | light | تنظیمات main: اعلان‌ها trailing روشن + اپ card with پیشرفته: توکن MCP trailing فعال |
 | 02-light-notifs.png | light | اعلان‌ها page: switch + فعال‌سازی + آزمایشی |
 | 03-light-mcp.png | light | توکن MCP page: url + ساخت جدید + غیرفعال |
 | 04-light-mcp-confirm.png | light | confirm sheet «توکن MCP تازه ساخته شود؟» |
-| 05-dark-main.png | dark | main |
+| 05-dark-main.png | dark | main with پیشرفته: توکن MCP trailing فعال |
 | 06-dark-notifs.png | dark | اعلان‌ها |
 | 07-dark-mcp.png | dark | MCP |
 | 08-dark-mcp-confirm.png | dark | MCP regenerate confirm |

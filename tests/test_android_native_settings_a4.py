@@ -55,3 +55,7 @@ def test_a4_pass_shots_exist():
         "08-dark-mcp-confirm.png",
     ):
         assert (shots / name).is_file(), name
+    readme = (shots / "README.md").read_text(encoding="utf-8")
+    assert "پیشرفته: توکن MCP" in readme
+    # Gate frames must document MCP on main (01/05), not only on the MCP page.
+    assert "01-light-main" in readme and "05-dark-main" in readme

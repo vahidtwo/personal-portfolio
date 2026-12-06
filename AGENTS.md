@@ -27,7 +27,7 @@ scripts/build-android-apk.sh                         # Android APK (Docker) -> a
 ## SMS rules
 - Path A: a minus amount plus «مانده» is recorded with no keyword.
 - Path W: «برداشت» next to an amount needs a keyword (default «برداشت», at least one required, stored on the phone only).
-- The saved-template path is cancelled. Do not add new template-path behaviour.
+- The saved-template path is removed. Do not reintroduce template-path behaviour.
 
 ## Code style
 - Follow the surrounding code; small functions, no new dependencies without need.

@@ -2,7 +2,6 @@ package app.myinventory
 
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
 import app.myinventory.assets.AssetsModel
 import app.myinventory.debts.DebtsModel
 import app.myinventory.spends.SpendsModel
@@ -29,9 +28,13 @@ object WebShell {
     }
 
     fun isPlainHomePath(path: String?): Boolean {
+        // String parse only — android.net.Uri is a no-op stub under JVM unit tests.
         val p = path?.trim() ?: return false
-        val uri = runCatching { Uri.parse("https://local$p") }.getOrNull() ?: return false
-        return uri.path.orEmpty().trimEnd('/') == "/dashboard" && uri.getQueryParameter("tab") == null
+        val pathOnly = p.substringBefore('?').substringBefore('#').trimEnd('/')
+        if (pathOnly != "/dashboard") return false
+        val query = p.substringAfter('?', missingDelimiterValue = "").substringBefore('#')
+        if (query.isEmpty()) return true
+        return query.split('&').none { it.substringBefore('=') == "tab" }
     }
 
     /**

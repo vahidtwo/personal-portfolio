@@ -164,6 +164,107 @@ def build_chart_data(db: Session, user_id: int, view, now: datetime | None = Non
     }
 
 
+def _bucket_key(at_utc: datetime, granularity: str):
+    d = at_utc.astimezone(TEHRAN).date()
+    return d if granularity == "day" else d.isocalendar()[:2]
+
+
+def _short_jalali_label(at_utc: datetime) -> str:
+    """Axis tick: Jalali month/day with Persian digits (e.g. ۱۱/۷)."""
+    local = _as_utc(at_utc).astimezone(TEHRAN)
+    j = jdatetime.date.fromgregorian(date=local.date())
+    return persian_digits(f"{j.month}/{j.day}")
+
+
+def _ohlc_bar(samples: list[tuple[datetime, float]], stamp: datetime) -> dict:
+    """One OHLC bar from (time, price) samples, stamped at ``stamp``."""
+    ordered = sorted(samples, key=lambda p: p[0])
+    vals = [p for _, p in ordered]
+    o, h, l, c = vals[0], max(vals), min(vals), vals[-1]
+    return {
+        "t": int(_as_utc(stamp).timestamp() * 1000),
+        "o": _chart_number(o),
+        "h": _chart_number(h),
+        "l": _chart_number(l),
+        "c": _chart_number(c),
+        "label": _short_jalali_label(stamp),
+    }
+
+
+def aggregate_unit_price_ohlc(
+    snaps,
+    asset_key: str,
+    now: datetime,
+    granularity: str = "day",
+    since: timedelta | None = None,
+    live_price: Decimal | float | None = None,
+) -> list[dict]:
+    """Unit-price OHLC from stored snapshots for one asset.
+
+    Within each Tehran day (or ISO week): open = first sample, high = max, low = min,
+    close = last. The bucket that contains ``now`` is closed with the live unit price
+    (same idea as the portfolio chart's live tip). Returns [] when fewer than 2 bars.
+    """
+    now = _as_utc(now)
+    now_key = _bucket_key(now, granularity)
+    cutoff = now - since if since is not None else None
+    buckets: dict = {}
+    now_points: list[tuple[datetime, float]] = []
+    for snap in snaps:
+        at = _as_utc(snap.taken_at)
+        if cutoff is not None and at < cutoff:
+            continue
+        prices = snapshot_unit_prices(snap)
+        if not prices or asset_key not in prices:
+            continue
+        price = float(prices[asset_key])
+        k = _bucket_key(at, granularity)
+        if k == now_key:
+            now_points.append((at, price))
+            continue
+        buckets.setdefault(k, []).append((at, price))
+    bars: list[dict] = []
+    for k in sorted(buckets.keys()):
+        pts = sorted(buckets[k], key=lambda p: p[0])
+        bars.append(_ohlc_bar(pts, pts[-1][0]))
+    tip: list[tuple[datetime, float]] = list(now_points)
+    if live_price is not None:
+        tip.append((now, float(live_price)))
+    if tip:
+        bars.append(_ohlc_bar(tip, now))
+    return bars if len(bars) >= 2 else []
+
+
+def build_asset_detail_chart_data(db: Session, user_id: int, view, now: datetime | None = None) -> dict:
+    """Per-asset unit-price OHLC for the tap-to-open detail chart (line uses closes)."""
+    now = _as_utc(now or utcnow())
+    chartable = [
+        row for row in view.rows
+        if row.key not in NO_PRICE_MOVE_KEYS and row.unit_price is not None
+    ]
+    if not chartable:
+        return {"now": int(now.timestamp() * 1000), "assets": {}}
+    snaps = (
+        db.query(PortfolioSnapshot)
+        .filter(PortfolioSnapshot.user_id == user_id)
+        .order_by(PortfolioSnapshot.taken_at.asc(), PortfolioSnapshot.id.asc())
+        .all()
+    )
+    assets: dict[str, dict] = {}
+    for row in chartable:
+        assets[row.key] = {
+            "name": row.name_fa,
+            "price": _chart_number(row.unit_price),
+            "daily": aggregate_unit_price_ohlc(
+                snaps, row.key, now, "day", since=CHART_DAILY_SPAN, live_price=row.unit_price
+            ),
+            "weekly": aggregate_unit_price_ohlc(
+                snaps, row.key, now, "week", since=None, live_price=row.unit_price
+            ),
+        }
+    return {"now": int(now.timestamp() * 1000), "assets": assets}
+
+
 def build_pie_data(view) -> dict:
     """Current portfolio share per asset (positive values only)."""
     total = view.total_toman
@@ -605,6 +706,7 @@ async def dashboard(request: Request, db: Session = Depends(get_db)):
         )
     missing_fa = [ASSET_LABEL_FA.get(k, k) for k in view.missing_prices]
     chart_data = build_chart_data(db, user.id, view, now)
+    asset_detail_chart = build_asset_detail_chart_data(db, user.id, view, now)
     chart_asset_options = [{"key": "total", "name_fa": "جمع کل"}] + [
         {"key": row.key, "name_fa": row.name_fa} for row in view.rows
     ]
@@ -658,6 +760,7 @@ async def dashboard(request: Request, db: Session = Depends(get_db)):
         price=price_status(view.prices_fetched_at, utcnow()),
         missing_fa=missing_fa,
         chart_data=chart_data,
+        asset_detail_chart=asset_detail_chart,
         chart_no_prices=not prices,
         chart_no_prices_fa=CHART_NO_PRICES_FA,
         chart_asset_options=chart_asset_options,

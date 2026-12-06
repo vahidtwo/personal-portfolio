@@ -36,8 +36,13 @@ def test_assets_uses_api_assets_not_webview_confirm():
     assert "ModalBottomSheet" in src
     assert "NativeSession.post" in src
     assert "NATIVE_DEBTS" not in src
+    assert "اولین دارایی‌تان را اضافه کنید" in src
+    assert "ارزش امروز (تومان)" in src
+    assert "قیمت خرید (تومان، اختیاری)" in src
+    assert "AmountField" in src
 
 
 def test_assets_model_paths():
     model = _read(KT / "assets" / "AssetsModel.kt")
     assert "isAssetsPath" in model and "saveBody" in model
+    assert "QUICK_ADDS" in model and "gold_grams" in model

@@ -84,8 +84,30 @@ data class AssetWriteResult(
     val fields: Map<String, String>,
 )
 
+data class QuickAdd(val field: String, val title: String, val unitHint: String)
+
 /** Pure parsing for the native دارایی‌ها tab (unit tested). */
 object AssetsModel {
+    /** Same five quick-adds as live `/assets` welcome (data-v2-quick). */
+    val QUICK_ADDS = listOf(
+        QuickAdd("gold_grams", "طلا ۱۸ عیار", "به گرم"),
+        QuickAdd("coin_emami", "سکه امامی", "به عدد"),
+        QuickAdd("usd", "دلار آمریکا", "به دلار"),
+        QuickAdd("eur", "یورو", "به یورو"),
+        QuickAdd("cash_toman", "نقد", "به تومان"),
+    )
+
+    fun rowForField(page: AssetsPage, field: String): AssetRow? =
+        page.groups.asSequence().flatMap { it.rows.asSequence() }.firstOrNull { it.field == field }
+            ?: QUICK_ADDS.firstOrNull { it.field == field }?.let { q ->
+                AssetRow(
+                    key = q.field, field = q.field, name = q.title, symbol = "", unit = q.unitHint.removePrefix("به ").trim(),
+                    held = false, quantity = "0", quantityLabel = "۰", unitPrice = null, hasPrice = false,
+                    value = "0", valueLabel = null, manual = q.field == "cash_toman",
+                    buyTotalToman = null, buyTotalTomanLabel = null, gainToman = null, gainTomanLabel = null, gainSign = null,
+                )
+            }
+
     fun isAssetsPath(path: String?): Boolean {
         val p = path?.trim() ?: return false
         if (p == "/assets" || p.startsWith("/assets?")) return true

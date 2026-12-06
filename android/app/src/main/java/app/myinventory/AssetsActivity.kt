@@ -185,16 +185,7 @@ class AssetsActivity : AppCompatActivity() {
                         is Load.Ready -> PageBody(
                             state.page,
                             masked,
-                            onEditQty = { row ->
-                                qtyForm = QtyForm(
-                                    field = row.field,
-                                    name = row.name,
-                                    unit = row.unit,
-                                    quantity = row.quantity,
-                                    buy = row.buyTotalToman.orEmpty(),
-                                    supportsBuy = row.field != "cash_toman",
-                                )
-                            },
+                            onEditQty = { row -> qtyForm = qtyFormFor(row) },
                             onAddCustom = {
                                 customForm = CustomForm(groupKey = state.page.customGroups.firstOrNull()?.key.orEmpty())
                             },
@@ -203,6 +194,9 @@ class AssetsActivity : AppCompatActivity() {
                             },
                             onDeleteCustom = { deleteCustom = it },
                             onCarWeb = { openWeb("/assets") },
+                            onQuick = { field ->
+                                AssetsModel.rowForField(state.page, field)?.let { qtyForm = qtyFormFor(it) }
+                            },
                         )
                     }
                     Spacer(Modifier.height(24.dp))
@@ -291,6 +285,7 @@ class AssetsActivity : AppCompatActivity() {
         AppCard { repeat(4) { SkeletonBlock(Modifier.fillMaxWidth(), 48.dp, 12.dp); Spacer(Modifier.height(10.dp)) } }
     }
 
+    @OptIn(ExperimentalLayoutApi::class)
     @Composable
     private fun PageBody(
         page: AssetsPage,
@@ -300,6 +295,7 @@ class AssetsActivity : AppCompatActivity() {
         onEditCustom: (CustomAsset) -> Unit,
         onDeleteCustom: (CustomAsset) -> Unit,
         onCarWeb: () -> Unit,
+        onQuick: (String) -> Unit,
     ) {
         if (!page.empty) {
             AppCard {
@@ -317,15 +313,33 @@ class AssetsActivity : AppCompatActivity() {
 
         if (page.empty) {
             AppCard {
-                Text("هنوز دارایی ثبت نشده", style = MaterialTheme.typography.titleSmall, modifier = Modifier.semantics { heading() })
+                Text("اولین دارایی‌تان را اضافه کنید", style = MaterialTheme.typography.titleSmall, modifier = Modifier.semantics { heading() })
                 Spacer(Modifier.height(8.dp))
-                Text("موجودی طلا، ارز یا رمزارز را وارد کنید، یا یک دارایی دیگر اضافه کنید.", style = MaterialTheme.typography.bodyMedium, color = DaraiitoTheme.extended.textMuted)
-                Spacer(Modifier.height(12.dp))
-                Text("۱. افزودن دارایی دیگر، یا", style = MaterialTheme.typography.bodyMedium)
-                Text("۲. ویرایش موجودی یک دارایی قیمت‌دار", style = MaterialTheme.typography.bodyMedium)
+                Text(
+                    "هرچه دارید، از طلا و سکه تا دلار و رمزارز، با قیمت روز به تومان حساب می‌شود و در خانه جمع آن را می‌بینید.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = DaraiitoTheme.extended.textMuted,
+                )
+                Spacer(Modifier.height(14.dp))
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    AssetsModel.QUICK_ADDS.forEach { q ->
+                        Text(
+                            "${q.title}\n${q.unitHint}",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(MaterialTheme.colorScheme.surfaceContainerLow)
+                                .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(16.dp))
+                                .clickable { onQuick(q.field) }
+                                .padding(horizontal = 14.dp, vertical = 12.dp)
+                                .semantics { contentDescription = q.title },
+                        )
+                    }
+                }
             }
             Spacer(Modifier.height(12.dp))
-            PrimaryButton("افزودن دارایی", onAddCustom, Modifier.fillMaxWidth(), icon = AppIcons.Edit)
+            PrimaryButton("همهٔ دارایی‌ها", onAddCustom, Modifier.fillMaxWidth(), icon = AppIcons.Edit)
             return
         }
 
@@ -507,7 +521,7 @@ class AssetsActivity : AppCompatActivity() {
                 if (form.supportsBuy) {
                     Spacer(Modifier.height(12.dp))
                     AmountField(
-                        "قیمت خرید (اختیاری)",
+                        "قیمت خرید (تومان، اختیاری)",
                         form.buy,
                         { onChange(form.copy(buy = it)); fieldErrors = fieldErrors - "${form.field}_buy" },
                         error = fieldErrors["${form.field}_buy"],
@@ -607,14 +621,14 @@ class AssetsActivity : AppCompatActivity() {
                 }
                 Spacer(Modifier.height(12.dp))
                 AmountField(
-                    "ارزش امروز",
+                    "ارزش امروز (تومان)",
                     form.value,
                     { onChange(form.copy(value = it)); fieldErrors = fieldErrors - "value_toman" },
                     error = fieldErrors["value_toman"],
                 )
                 Spacer(Modifier.height(12.dp))
                 AmountField(
-                    "قیمت خرید (اختیاری)",
+                    "قیمت خرید (تومان، اختیاری)",
                     form.buy,
                     { onChange(form.copy(buy = it)); fieldErrors = fieldErrors - "buy_price" },
                     error = fieldErrors["buy_price"],
@@ -651,6 +665,15 @@ class AssetsActivity : AppCompatActivity() {
             }
         }
     }
+
+    private fun qtyFormFor(row: AssetRow): QtyForm = QtyForm(
+        field = row.field,
+        name = row.name,
+        unit = row.unit,
+        quantity = row.quantity.takeIf { it != "0" }.orEmpty(),
+        buy = row.buyTotalToman.orEmpty(),
+        supportsBuy = row.field != "cash_toman",
+    )
 
     private fun onNav(key: String) {
         when (key) {

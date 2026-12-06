@@ -57,4 +57,15 @@ class NativeAssetsTest {
         assertTrue(AssetsModel.isAssetsPath("/profile?tab=assets"))
         assertFalse(AssetsModel.isAssetsPath("/dashboard?tab=daily"))
     }
+
+    @Test fun quickAddsMatchLiveWelcome() {
+        assertEquals(5, AssetsModel.QUICK_ADDS.size)
+        assertEquals("gold_grams", AssetsModel.QUICK_ADDS[0].field)
+        assertEquals("نقد", AssetsModel.QUICK_ADDS.last().title)
+        val row = AssetsModel.rowForField(
+            AssetsModel.parsePage(JSONObject("""{"total":"0","groups":[],"custom":[],"custom_groups":[],"car":{"state":"none"},"missing":[],"empty":true}"""))!!,
+            "usd",
+        )!!
+        assertEquals("دلار آمریکا", row.name)
+    }
 }

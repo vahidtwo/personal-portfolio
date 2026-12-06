@@ -3053,6 +3053,19 @@ html[data-show-portfolio="1"] .stat.stat-usd .mc{display:block}
 @media (min-width:600px){.v2-dlg{inset:auto;top:50%;left:50%;transform:translate(-50%,-50%);width:440px;box-sizing:border-box}}
 .v2-dlg h2{margin:0;font-size:18px}.v2-dlg p{margin:0;line-height:1.8;font-size:14.5px}
 .v2-dlg .v2-actions{justify-content:flex-end}.v2-dlg .btn{min-height:44px}
+.v2-push-row{display:flex;align-items:center;gap:12px;min-height:56px}
+.v2-push-row .grow{flex:1;min-width:0;display:grid;gap:2px}
+.v2-push-label{font-size:15px;font-weight:600}
+.v2-switch{position:relative;width:52px;height:32px;border-radius:999px;border:0;padding:0;flex:none;cursor:pointer;background:rgba(255,255,255,.14);transition:background .15s ease}
+.v2-switch::after{content:"";position:absolute;top:3px;inset-inline-start:3px;width:26px;height:26px;border-radius:50%;background:#cfd4df;transition:inset-inline-start .15s ease,background .15s ease}
+.v2-switch[aria-checked=true]{background:var(--accent)}
+.v2-switch[aria-checked=true]::after{inset-inline-start:auto;inset-inline-end:3px;background:#04120e}
+.v2-switch:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.v2-switch[aria-disabled=true]{opacity:.7;cursor:progress}
+[data-theme=light] .v2-switch{background:#d5dbe6}
+[data-theme=light] .v2-switch[aria-checked=true]{background:var(--accent)}
+[data-theme=light] .v2-switch[aria-checked=true]::after{background:#04120e}
+#push-enable-wrap[hidden],#push-test-form[hidden]{display:none !important}
 @media (max-width:599px){.v2-grid{grid-template-columns:minmax(0,1fr)}.v2-card{padding:16px}#settings-v2 .v2-actions .btn{flex:1}.v2-dlg .v2-actions .btn{flex:1}}
 
 /* One-time «آدرس عوض می‌شود» notice (old host only; move-notice.js un-hides it). Never in the Android app. */

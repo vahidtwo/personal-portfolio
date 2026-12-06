@@ -290,7 +290,8 @@ def test_mcp_box_in_collapsed_advanced_section_and_actions_work(client, no_netwo
     # later views: collapsed again, regenerate + revoke offered
     html = client.get("/profile").text
     assert 'id="advanced">' in html and "ساخت توکن جدید" in html and 'action="/profile/mcp-token/revoke"' in html
-    assert "یک توکن فعال دارید." in html and 'data-confirm="revoke"' in html and "confirm(" not in html
+    assert "یک توکن فعال دارید." in html and 'data-confirm="revoke"' in html
+    assert 'data-confirm="mcp-new"' in html and "confirm(" not in html
     client.post("/profile/mcp-token/revoke", data={"csrf": _csrf(client)})
     assert client.post("/mcp", json=rpc, headers=hdr).status_code == 401
     assert client.post("/mcp", json=rpc, headers={"Accept": "application/json"}).status_code == 401

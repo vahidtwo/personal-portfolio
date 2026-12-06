@@ -1,9 +1,10 @@
-/* In-app confirm for forms with data-confirm="logout" | "revoke" (no window.confirm).
+/* In-app confirm for forms with data-confirm="logout" | "revoke" | "mcp-new" (no window.confirm).
    role=alertdialog, aria-modal, focus starts on «انصراف», Tab is trapped, Esc closes, focus returns. */
 (function () {
   const COPY = {
     logout: { title: "از حساب خارج شوید؟", body: "داده‌هایتان سر جایش می‌ماند؛ برای برگشتن دوباره وارد شوید.", ok: "خروج" },
     revoke: { title: "توکن MCP غیرفعال شود؟", body: "دستیارهایی که با این توکن وصل‌اند دیگر به حسابتان دسترسی ندارند. بعداً می‌توانید توکن تازه بسازید.", ok: "غیرفعال کن" },
+    "mcp-new": { title: "توکن MCP تازه ساخته شود؟", body: "توکن فعلی از کار می‌افتد. دستیارهایی که با توکن قبلی وصل‌اند دیگر به حسابتان دسترسی ندارند.", ok: "بساز" },
   };
   function open(form, trigger) {
     const c = COPY[form.dataset.confirm];

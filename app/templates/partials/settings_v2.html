@@ -116,11 +116,18 @@
   </section>
 
   {% if push_enabled %}
-  <section class="v2-card" id="push-settings" aria-labelledby="v2-push">
+  <section class="v2-card" id="push-settings" aria-labelledby="v2-push" data-csrf="{{ csrf }}">
     <h2 id="v2-push">اعلان‌ها</h2>
     <p class="v2-desc">در مرورگر یا اپ اندروید اعلان دریافت کنید. اعلان مرورگر فقط روی HTTPS کار می‌کند.</p>
-    <div class="landing-actions">
-      <button type="button" class="btn btn-primary" id="push-enable">فعال‌سازی اعلان</button>
+    <div class="v2-push-row">
+      <div class="grow">
+        <span class="v2-push-label" id="push-switch-label">اعلان‌ها</span>
+        <span class="v2-hint" id="push-switch-hint">روشن یا خاموش کردن اعلان‌های این حساب.</span>
+      </div>
+      <button type="button" class="v2-switch" id="push-switch" role="switch" aria-checked="false" aria-labelledby="push-switch-label" aria-describedby="push-switch-hint"></button>
+    </div>
+    <div class="landing-actions" id="push-enable-wrap">
+      <button type="button" class="btn btn-primary" id="push-enable">فعال‌سازی اعلان روی این دستگاه</button>
     </div>
     <p id="push-status" class="toast toast-ok" role="status" aria-live="polite" hidden></p>
     <form method="post" action="/profile/push-test" class="inline-form" id="push-test-form">
@@ -187,7 +194,7 @@
         <p class="v2-status">هنوز توکنی نساخته‌اید.</p>
         {% endif %}
         <div class="v2-actions">
-          <form method="post" action="/profile/mcp-token" class="inline-form">
+          <form method="post" action="/profile/mcp-token" class="inline-form"{% if user.mcp_token_hash %} data-confirm="mcp-new"{% endif %}>
             <input type="hidden" name="csrf" value="{{ csrf }}">
             <button type="submit" class="btn btn-primary btn-sm">{% if user.mcp_token_hash %}ساخت توکن جدید{% else %}ساخت توکن{% endif %}</button>
           </form>

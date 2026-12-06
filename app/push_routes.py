@@ -12,6 +12,7 @@ from app.config import FIREBASE_VAPID_KEY, firebase_web_config
 from app.firebase_android import android_push_config
 from app.db import get_db
 from app.firebase_push import (
+    clear_user_device_tokens,
     device_counts,
     firebase_admin_ready,
     remove_device_token,
@@ -72,6 +73,9 @@ async def push_register(request: Request, db: Session = Depends(get_db)):
     platform = str(payload.get("platform") or "web").strip().lower()
     if not token or len(token) > 4096:
         return _json({"ok": False, "error": "token"}, 400)
+    # Explicit device register means the user wants notifications on again.
+    if not user.push_notifications_enabled:
+        user.push_notifications_enabled = True
     upsert_device_token(db, user, token, platform)
     db.commit()
     return _json({"ok": True})
@@ -95,6 +99,39 @@ async def push_unregister(request: Request, db: Session = Depends(get_db)):
     return _json({"ok": True})
 
 
+@router.post("/api/push/prefs")
+async def push_prefs(request: Request, db: Session = Depends(get_db)):
+    """Turn account push on or off from settings «اعلان‌ها». Off clears every registered device."""
+    if not same_origin(request):
+        return _json({"ok": False, "error": "origin"}, 403)
+    user = get_current_user(request, db)
+    if user is None:
+        return _json({"ok": False, "error": "login"}, 401)
+    payload = await _json_body(request)
+    if payload is None:
+        return _json({"ok": False, "error": "invalid"}, 400)
+    try:
+        require_csrf(request, str(payload.get("csrf") or ""))
+    except Exception:
+        return _json({"ok": False, "error": "csrf"}, 400)
+    if "enabled" not in payload:
+        return _json({"ok": False, "error": "invalid"}, 400)
+    enabled = bool(payload.get("enabled"))
+    user.push_notifications_enabled = enabled
+    removed = 0
+    if not enabled:
+        removed = clear_user_device_tokens(db, user.id)
+    db.commit()
+    return _json(
+        {
+            "ok": True,
+            "notifications_enabled": user.push_notifications_enabled,
+            "removed": removed,
+            "devices": device_counts(db, user.id),
+        }
+    )
+
+
 @router.get("/api/push/status")
 def push_status(request: Request, db: Session = Depends(get_db)):
     if not same_origin(request):
@@ -108,6 +145,7 @@ def push_status(request: Request, db: Session = Depends(get_db)):
             "server": firebase_admin_ready(),
             "web": firebase_web_config() is not None,
             "android": android_push_config() is not None,
+            "notifications_enabled": bool(user.push_notifications_enabled),
             "devices": device_counts(db, user.id),
         }
     )

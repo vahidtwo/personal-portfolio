@@ -142,6 +142,10 @@ def test_js_and_css_ship_minimal_controls():
     css = (root / "app/static/style.css").read_text(encoding="utf-8")
     assert "data-adc-mode" in js and "candle" in js and "line" in js
     assert "scrubbing" in js and "pointerup" in js and "setPointerCapture" in js
+    # Regression: scrubbing=true must precede canvas.setPointerCapture (capture can throw).
+    down = js.split('addEventListener("pointerdown"')[1].split("});", 1)[0]
+    assert down.index("state.scrubbing = true") < down.index("canvas.setPointerCapture")
+    assert "try {" in down and "canvas.setPointerCapture" in down.split("try {", 1)[1]
     assert "asset-chart-sheet" in css and "direction: ltr" in css
     sw = (root / "app/static/sw.js").read_text(encoding="utf-8")
     assert "/static/asset-detail-chart.js" in sw

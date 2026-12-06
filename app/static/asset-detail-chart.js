@@ -413,8 +413,12 @@
   }
 
   canvas.addEventListener("pointerdown", function (e) {
-    canvas.setPointerCapture(e.pointerId);
+    // Scrubbing must arm before setPointerCapture: capture can throw on inactive
+    // / some touch pointerIds and would abort the handler before hero % switches.
     state.scrubbing = true;
+    try {
+      canvas.setPointerCapture(e.pointerId);
+    } catch (_) {}
     pick(e.clientX);
   });
   canvas.addEventListener("pointermove", function (e) {

@@ -50,6 +50,9 @@ CHART_NO_PRICES_FA = "قیمت بازار هنوز دریافت نشده. نمو
 # Chart points: last snapshot per Tehran day for the week/month/3-month ranges (sent for the last
 # 92 days only), last snapshot per week for year/all. Stored values are never changed.
 CHART_DAILY_SPAN = timedelta(days=92)
+# Asset detail sheet: daily OHLC must cover «سال» (≈365d) when weekly is too short to use;
+# weekly still carries full history for «همه». Portfolio chart keeps CHART_DAILY_SPAN.
+ASSET_DETAIL_DAILY_SPAN = timedelta(days=400)
 
 
 def _as_utc(value: datetime) -> datetime:
@@ -255,9 +258,11 @@ def build_asset_detail_chart_data(db: Session, user_id: int, view, now: datetime
         assets[row.key] = {
             "name": row.name_fa,
             "price": _chart_number(row.unit_price),
+            # Daily covers week/month/3-month and is the fallback for سال when weekly < 2 bars.
             "daily": aggregate_unit_price_ohlc(
-                snaps, row.key, now, "day", since=CHART_DAILY_SPAN, live_price=row.unit_price
+                snaps, row.key, now, "day", since=ASSET_DETAIL_DAILY_SPAN, live_price=row.unit_price
             ),
+            # Weekly from all snaps: سال filters client-side to ≈365d; همه uses the full series.
             "weekly": aggregate_unit_price_ohlc(
                 snaps, row.key, now, "week", since=None, live_price=row.unit_price
             ),

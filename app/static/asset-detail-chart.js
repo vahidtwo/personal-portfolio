@@ -1,18 +1,73 @@
-(function () {
+(function (root) {
   "use strict";
 
   const RANGE_LABEL = { "7": "این هفته", "30": "این ماه", "90": "۳ ماه", "365": "این سال", all: "کل دوره" };
   const FA = "۰۱۲۳۴۵۶۷۸۹";
   const toFa = (t) => String(t).replace(/\d/g, (d) => FA[d]);
 
-  const sheet = document.getElementById("asset-chart-sheet");
-  const canvas = document.getElementById("asset-chart-canvas");
-  const plot = document.getElementById("asset-chart-plot");
-  const emptyEl = document.getElementById("asset-chart-empty");
-  const readout = document.getElementById("asset-chart-readout");
+  /** Hero chip from first→last close of the visible series (or scrub end). */
+  function chipFrom(first, last) {
+    if (!(first > 0) || !Number.isFinite(last)) return { kind: "flat", label: "—", pct: null };
+    const pct = ((last - first) / Math.abs(first)) * 100;
+    const rounded = Math.round(pct * 100) / 100;
+    if (Math.abs(rounded) < 0.005) return { kind: "flat", label: "۰٪", pct: 0 };
+    const fmtPct = (p) => {
+      const a = Math.abs(p);
+      const r = Math.round(a * 10) / 10;
+      return String(r).replace(/\d/g, (d) => FA[d]) + "٪";
+    };
+    if (rounded > 0) return { kind: "up", label: "▲ " + fmtPct(rounded), pct: rounded };
+    return { kind: "down", label: "▼ " + fmtPct(-rounded), pct: rounded };
+  }
+
+  /**
+   * Client range filter for the asset detail sheet.
+   * - 7/30/90 → daily bars inside the last N days
+   * - 365 (سال) → weekly when ≥2 bars, else daily; cutoff ≈ last 365 days
+   * - all (همه) → full weekly when ≥2 bars, else full daily series from the payload
+   * Hero % is always first→last of this returned series (or scrub to hover close).
+   */
+  function seriesFor(asset, range, nowMs) {
+    const weekly = (asset && asset.weekly) || [];
+    const daily = (asset && asset.daily) || [];
+    const useWeekly = range === "365" || range === "all";
+    const src = useWeekly && weekly.length >= 2 ? weekly : daily;
+    if (!src.length) return [];
+    if (range === "all") return src.slice();
+    const days = Number(range);
+    if (!Number.isFinite(days) || days <= 0) return src.slice();
+    const cutoff = (nowMs || Date.now()) - days * 86400000;
+    let start = src.findIndex((b) => b.t >= cutoff);
+    if (start < 0) start = Math.max(0, src.length - 2);
+    start = Math.min(start, Math.max(0, src.length - 2));
+    return src.slice(start);
+  }
+
+  /** TradingView-style scrub: change from range first close to hovered bar close. */
+  function scrubChip(bars, hoverIndex) {
+    if (!bars || bars.length < 2) return chipFrom(NaN, NaN);
+    const first = bars[0].c;
+    const end =
+      hoverIndex != null && hoverIndex >= 0 && hoverIndex < bars.length
+        ? bars[hoverIndex].c
+        : bars[bars.length - 1].c;
+    return chipFrom(first, end);
+  }
+
+  const api = { chipFrom: chipFrom, seriesFor: seriesFor, scrubChip: scrubChip, RANGE_LABEL: RANGE_LABEL };
+  if (typeof module !== "undefined" && module.exports) {
+    module.exports = api;
+  }
+  if (root) root.AssetDetailChart = api;
+
+  const sheet = typeof document !== "undefined" ? document.getElementById("asset-chart-sheet") : null;
+  const canvas = typeof document !== "undefined" ? document.getElementById("asset-chart-canvas") : null;
+  const plot = typeof document !== "undefined" ? document.getElementById("asset-chart-plot") : null;
+  const emptyEl = typeof document !== "undefined" ? document.getElementById("asset-chart-empty") : null;
+  const readout = typeof document !== "undefined" ? document.getElementById("asset-chart-readout") : null;
   if (!sheet || !canvas || !plot) return;
 
-  const state = { key: null, range: "30", mode: "line", hover: null, payload: null };
+  const state = { key: null, range: "30", mode: "line", hover: null, scrubbing: false, payload: null };
 
   function loadPayload() {
     const el = document.getElementById("asset-detail-chart-data");
@@ -36,7 +91,7 @@
     return toFa(String(rounded)) + "٪";
   }
 
-  function chipFrom(first, last) {
+  function chipFromUi(first, last) {
     if (!(first > 0) || !Number.isFinite(last)) return { kind: "flat", label: "—", pct: null };
     const pct = ((last - first) / Math.abs(first)) * 100;
     const rounded = Math.round(pct * 100) / 100;
@@ -50,24 +105,16 @@
   }
 
   function mc(name) {
-    const root = document.documentElement;
-    return getComputedStyle(root).getPropertyValue(name).trim() || cssVar(name);
+    const rootEl = document.documentElement;
+    return getComputedStyle(rootEl).getPropertyValue(name).trim() || cssVar(name);
   }
 
-  function seriesFor(asset) {
-    const weekly = asset.weekly || [];
-    const daily = asset.daily || [];
-    const useWeekly = state.range === "365" || state.range === "all";
-    const src = useWeekly && weekly.length >= 2 ? weekly : daily;
-    if (!src.length) return [];
-    if (state.range === "all") return src.slice();
-    const nowMs = (state.payload && state.payload.now) || Date.now();
-    const days = Number(state.range);
-    const cutoff = nowMs - days * 86400000;
-    let start = src.findIndex((b) => b.t >= cutoff);
-    if (start < 0) start = Math.max(0, src.length - 2);
-    start = Math.min(start, Math.max(0, src.length - 2));
-    return src.slice(start);
+  function currentBars() {
+    if (!state.key || !state.payload) return [];
+    const asset = state.payload.assets[state.key];
+    if (!asset) return [];
+    const nowMs = state.payload.now || Date.now();
+    return seriesFor(asset, state.range, nowMs);
   }
 
   function draw(bars) {
@@ -114,7 +161,7 @@
     }
 
     const closes = bars.map((b) => b.c);
-    const kind = chipFrom(closes[0], closes[closes.length - 1]).kind;
+    const kind = chipFromUi(closes[0], closes[closes.length - 1]).kind;
     const up = mc("--mc-up") || mc("--up") || "#3ee0b8";
     const down = mc("--mc-down") || mc("--danger") || "#ff8a80";
     const flat = mc("--mc-flat") || "#9aa3b2";
@@ -163,7 +210,6 @@
       ctx.fillStyle = stroke;
       ctx.fill();
     } else {
-      // candle mode
       const bw = Math.max(3, (plotW / n) * 0.55);
       bars.forEach((b, i) => {
         const x = xAt(i);
@@ -234,38 +280,43 @@
     canvas._hit = { bars: bars, xAt: xAt, pad: pad, plotW: plotW };
   }
 
+  function applyHero(chip) {
+    const pctEl = document.getElementById("asset-chart-pct");
+    pctEl.className = "asset-chart-pct " + chip.kind;
+    document.getElementById("asset-chart-pct-main").textContent = chip.label;
+    document.getElementById("asset-chart-pct-sub").textContent = RANGE_LABEL[state.range] || "";
+    const chg = document.getElementById("asset-chart-chg");
+    chg.textContent = chip.label;
+    chg.className = chip.kind;
+  }
+
   function render() {
     if (!state.key || !state.payload) return;
     const asset = state.payload.assets[state.key];
     if (!asset) return;
     document.getElementById("asset-chart-name").textContent = asset.name || state.key;
     document.getElementById("asset-chart-price").textContent = fmtPrice(asset.price);
-    const bars = seriesFor(asset);
+    const bars = currentBars();
     const foot = document.getElementById("asset-chart-foot");
     if (bars.length < 2) {
       plot.hidden = true;
       emptyEl.hidden = false;
       if (foot) foot.hidden = true;
-      const pctEl = document.getElementById("asset-chart-pct");
-      pctEl.className = "asset-chart-pct flat";
-      document.getElementById("asset-chart-pct-main").textContent = "—";
-      document.getElementById("asset-chart-pct-sub").textContent = RANGE_LABEL[state.range] || "";
+      applyHero({ kind: "flat", label: "—", pct: null });
       return;
     }
     plot.hidden = false;
     emptyEl.hidden = true;
     if (foot) foot.hidden = false;
     const closes = bars.map((b) => b.c);
-    const chip = chipFrom(closes[0], closes[closes.length - 1]);
-    const pctEl = document.getElementById("asset-chart-pct");
-    pctEl.className = "asset-chart-pct " + chip.kind;
-    document.getElementById("asset-chart-pct-main").textContent = chip.label;
-    document.getElementById("asset-chart-pct-sub").textContent = RANGE_LABEL[state.range] || "";
+    // While scrubbing/dragging: hero = first→hovered close; otherwise full-range first→last.
+    const scrubbing = state.scrubbing && state.hover != null;
+    const chip = scrubbing
+      ? chipFromUi(closes[0], bars[state.hover].c)
+      : chipFromUi(closes[0], closes[closes.length - 1]);
+    applyHero(chip);
     document.getElementById("asset-chart-max").textContent = fmtPrice(Math.max.apply(null, closes));
     document.getElementById("asset-chart-min").textContent = fmtPrice(Math.min.apply(null, closes));
-    const chg = document.getElementById("asset-chart-chg");
-    chg.textContent = chip.label;
-    chg.className = chip.kind;
     draw(bars);
   }
 
@@ -274,6 +325,7 @@
     if (!state.payload.assets || !state.payload.assets[key]) return;
     state.key = key;
     state.hover = null;
+    state.scrubbing = false;
     if (typeof sheet.showModal === "function") sheet.showModal();
     else sheet.setAttribute("open", "");
     document.documentElement.classList.add("asset-chart-open");
@@ -283,6 +335,7 @@
   function closeSheet() {
     state.key = null;
     state.hover = null;
+    state.scrubbing = false;
     if (typeof sheet.close === "function" && sheet.open) sheet.close();
     else sheet.removeAttribute("open");
     document.documentElement.classList.remove("asset-chart-open");
@@ -320,6 +373,7 @@
     if (!btn) return;
     state.range = btn.getAttribute("data-adc-range");
     state.hover = null;
+    state.scrubbing = false;
     document.querySelectorAll("#asset-chart-ranges [data-adc-range]").forEach((b) => {
       const on = b === btn;
       b.classList.toggle("on", on);
@@ -332,6 +386,7 @@
     btn.addEventListener("click", function () {
       state.mode = btn.getAttribute("data-adc-mode");
       state.hover = null;
+      state.scrubbing = false;
       document.querySelectorAll("[data-adc-mode]").forEach((b) => {
         const on = b === btn;
         b.classList.toggle("on", on);
@@ -351,18 +406,25 @@
     render();
   }
 
+  function endScrub() {
+    state.scrubbing = false;
+    state.hover = null;
+    render();
+  }
+
   canvas.addEventListener("pointerdown", function (e) {
     canvas.setPointerCapture(e.pointerId);
+    state.scrubbing = true;
     pick(e.clientX);
   });
   canvas.addEventListener("pointermove", function (e) {
-    if (e.buttons || e.pointerType === "mouse") pick(e.clientX);
+    // Drag/scrub (pointer captured) updates hero; fine-pointer hover keeps crosshair only.
+    if (state.scrubbing || e.pointerType === "mouse") pick(e.clientX);
   });
+  canvas.addEventListener("pointerup", endScrub);
+  canvas.addEventListener("pointercancel", endScrub);
   canvas.addEventListener("pointerleave", function () {
-    if (window.matchMedia("(pointer:fine)").matches) {
-      state.hover = null;
-      render();
-    }
+    if (window.matchMedia("(pointer:fine)").matches) endScrub();
   });
 
   window.addEventListener("resize", function () {
@@ -375,4 +437,4 @@
       render();
     }
   });
-})();
+})(typeof window !== "undefined" ? window : typeof global !== "undefined" ? global : this);

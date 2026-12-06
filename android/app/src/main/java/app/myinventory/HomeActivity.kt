@@ -747,7 +747,13 @@ class HomeActivity : AppCompatActivity() {
             }, LinearLayout.LayoutParams(-2, dp(48)))
             w.addView(r)
         }
-        w.addView(primary("افزودن دارایی").apply { setOnClickListener { openWeb("/assets") } }, lp(12))
+        w.addView(primary("افزودن دارایی").apply {
+            setOnClickListener {
+                if (BuildConfig.NATIVE_ASSETS) {
+                    startActivity(Intent(this@HomeActivity, AssetsActivity::class.java).putExtra(AssetsActivity.EXTRA_OPEN_ADD, true))
+                } else openWeb("/assets")
+            }
+        }, lp(12))
         content.addView(w, lp(8))
     }
 
@@ -811,25 +817,30 @@ class HomeActivity : AppCompatActivity() {
         return dp(WebNav.GAP_DP) + ((labelLinePx() - (fm.descent - fm.ascent)) / 2).toInt()
     }
 
-    /** Settings and خرج‌ها are native when their flags are on; other tabs stay on the web page. */
+    /** Settings, خرج‌ها and دارایی‌ها are native when their flags are on; other tabs stay on the web page. */
     private fun openTab(item: WebNav.Item) {
         when {
             item.key == "settings" && BuildConfig.NATIVE_SETTINGS ->
                 startActivity(Intent(this, SettingsActivity::class.java))
             item.key == "spending" && BuildConfig.NATIVE_SPENDS ->
                 startActivity(Intent(this, SpendsActivity::class.java))
+            item.key == "assets" && BuildConfig.NATIVE_ASSETS ->
+                startActivity(Intent(this, AssetsActivity::class.java))
             else -> openWeb(item.href)
         }
     }
 
     private fun openPath(path: String) {
-        if (BuildConfig.NATIVE_SPENDS && app.myinventory.spends.SpendsModel.isDailyPath(path)) {
-            startActivity(
-                Intent(this, SpendsActivity::class.java)
-                    .putExtra(SpendsActivity.EXTRA_OPEN_ADD, app.myinventory.spends.SpendsModel.wantsAddForm(path)),
-            )
-        } else {
-            startActivity(Intent(this, MainActivity::class.java).putExtra(MainActivity.EXTRA_PATH, path))
+        when {
+            BuildConfig.NATIVE_SPENDS && app.myinventory.spends.SpendsModel.isDailyPath(path) ->
+                startActivity(
+                    Intent(this, SpendsActivity::class.java)
+                        .putExtra(SpendsActivity.EXTRA_OPEN_ADD, app.myinventory.spends.SpendsModel.wantsAddForm(path)),
+                )
+            BuildConfig.NATIVE_ASSETS && app.myinventory.assets.AssetsModel.isAssetsPath(path) ->
+                startActivity(Intent(this, AssetsActivity::class.java))
+            else ->
+                startActivity(Intent(this, MainActivity::class.java).putExtra(MainActivity.EXTRA_PATH, path))
         }
     }
 

@@ -136,6 +136,69 @@ async def api_assets(request: Request, db: Session = Depends(get_db)):
     })
 
 
+@router.post("/assets")
+async def api_assets_save(request: Request, db: Session = Depends(get_db)):
+    """JSON qty/buy save for the native دارایی‌ها screen; same rules as POST /profile (assets form)."""
+    from app.number_input import FIELD_ERROR_SHORT_FA, field_error_message, quantity_error
+    from app.jobs import snapshot_user_with_stored_prices
+    from app.profile import BUY_PRICE_KEYS, HOLDING_FORM_FIELDS, parse_decimal, parse_decimal_text
+
+    require_csrf(request, request.headers.get("x-csrf-token"))
+    user = get_authenticated_user(request, db)
+    if user is None:
+        return _login_required()
+    data = await _json_body(request)
+    quantities = data.get("quantities") if isinstance(data.get("quantities"), dict) else {}
+    buy = data.get("buy") if isinstance(data.get("buy"), dict) else {}
+    reasons: dict[str, str] = {}
+    cleaned: dict[str, str] = {}
+    cleaned_buy: dict[str, str] = {}
+    for name in HOLDING_FORM_FIELDS:
+        if name not in quantities:
+            continue
+        raw = _text(quantities, name)
+        reason = quantity_error(raw, 2 if name == "cash_toman" else 8)
+        if reason:
+            reasons[name] = reason
+        else:
+            cleaned[name] = raw
+    for name in BUY_PRICE_KEYS:
+        if name not in buy:
+            continue
+        raw = _text(buy, name)
+        reason = quantity_error(raw, 2)
+        if reason:
+            reasons[f"{name}_buy"] = reason
+        else:
+            cleaned_buy[name] = raw
+    if reasons:
+        fields = {
+            k: field_error_message(r, 2 if k == "cash_toman" or k.endswith("_buy") else 8)
+            for k, r in reasons.items()
+        }
+        return _json(
+            {
+                "ok": False,
+                "error": "یکی از مقادیر وارد شده نامعتبر است",
+                "fields": fields,
+                "reasons": reasons,
+                "field_short": {k: FIELD_ERROR_SHORT_FA[r] for k, r in reasons.items()},
+            },
+            status_code=422,
+        )
+    for name, raw in cleaned.items():
+        setattr(user, name, parse_decimal(raw, field=name))
+    for name, raw in cleaned_buy.items():
+        user.set_holding_buy(name, parse_decimal_text(raw))
+    db.commit()
+    snapshot_at = snapshot_user_with_stored_prices(db, user)
+    return _json({
+        "ok": True,
+        "title": "ذخیره شد",
+        "snapshot_at": snapshot_at.isoformat() if snapshot_at else None,
+    })
+
+
 def _category_rows(db: Session, user, keep_id: int | None = None) -> list[dict]:
     parents, children = categories_for_user(db, user)
     index = {row.id: i for i, row in enumerate(parents)}

@@ -35,6 +35,8 @@ android {
         buildConfigField("String", "APP_BASE", "\"https://daraiito.ir\"")
         // Native settings tab (Compose). false sends the settings tab back to the web page.
         buildConfigField("boolean", "NATIVE_SETTINGS", "true")
+        // Native خرج‌ها tab (Compose). false sends the spending tab back to the web page.
+        buildConfigField("boolean", "NATIVE_SPENDS", "true")
     }
 
     buildFeatures {

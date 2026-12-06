@@ -42,6 +42,11 @@
             android:exported="false"
             android:windowSoftInputMode="adjustResize"
             android:label="تنظیمات" />
+        <activity
+            android:name=".SpendsActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize"
+            android:label="خرج‌ها" />
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.updates"

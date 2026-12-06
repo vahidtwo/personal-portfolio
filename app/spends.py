@@ -501,8 +501,7 @@ def _spend_form_dict(amount, year, month, day, category_id, note, parent_id: str
     }
 
 
-def _save_daily_spend(
-    request: Request,
+def apply_spend_write(
     db: Session,
     user: User,
     spend_id: int | None,
@@ -512,13 +511,15 @@ def _save_daily_spend(
     day: str,
     category_id: str,
     note: str,
-    parent_id: str,
-    jy: str,
-    jm: str,
-) -> HTMLResponse | RedirectResponse:
+    parent_id: str = "",
+) -> tuple[dict, int, dict | None]:
+    """Shared create/edit for the HTML form and the native JSON API.
+
+    Returns (payload, status, form_on_error). form_on_error is set only when status is 422 so the
+    HTML path can re-render the same fields the user typed.
+    """
     ensure_spend_categories(db, user)
     form = _spend_form_dict(amount_toman, year, month, day, category_id, note, parent_id)
-    # Every bad field at once ({field: message}); the old single `error` stays for old clients.
     existing_amount = None
     current_category_id = None
     if spend_id is not None:
@@ -534,52 +535,98 @@ def _save_daily_spend(
     if child is None or child.parent_id is None or (child.archived and not kept_archived):
         errors["category_id"] = CATEGORY_MSG
         child = None
-    wants_json = "application/json" in request.headers.get("accept", "")
     if errors or amount is None or spent is None or child is None:
         ordered = {f: errors[f] for f in FIELD_ORDER if f in errors}
         first = next(iter(ordered.values()), "خرج ذخیره نشد")
-        if wants_json:
-            return JSONResponse({"ok": False, "error": first, "fields": ordered}, status_code=422)
-        return _render_daily_error(
-            request,
-            db,
-            user,
-            None,
-            form,
-            jy=jy,
-            jm=jm,
-            editing_spend_id=spend_id,
-            spend_errors=ordered,
-        )
+        return {"ok": False, "error": first, "fields": ordered}, 422, form
     if spend_id is None:
-        db.add(
-            DailySpend(
-                user_id=user.id,
-                category_id=child.id,
-                amount_toman=amount,
-                spent_on=spent.togregorian(),
-                note=form["note"],
-            )
+        row = DailySpend(
+            user_id=user.id,
+            category_id=child.id,
+            amount_toman=amount,
+            spent_on=spent.togregorian(),
+            note=form["note"],
         )
-        flash(request, "خرج روزانه ذخیره شد.")
+        db.add(row)
+        db.commit()
+        db.refresh(row)
+        title = "خرج روزانه ذخیره شد."
+        spend_id_out = row.id
     else:
         item = db.get(DailySpend, spend_id)
         if item is None or item.user_id != user.id or item.deleted_at is not None:
-            if wants_json:
-                return JSONResponse({"ok": False, "error": "خرج پیدا نشد.", "redirect": "/dashboard?tab=daily"}, status_code=404)
-            from app.errors import html_error_response
-            return html_error_response(request, 404)
+            return {"ok": False, "error": "خرج پیدا نشد.", "redirect": "/dashboard?tab=daily"}, 404, None
         item.category_id = child.id
         item.amount_toman = amount
         item.spent_on = spent.togregorian()
         if form["note"] != sms_spend_parts(item.note, None)[1]:
             item.note = form["note"]
-        flash(request, "خرج روزانه به‌روز شد.")
-    db.commit()
+        db.commit()
+        title = "خرج روزانه به‌روز شد."
+        spend_id_out = item.id
     target = f"/dashboard?tab=daily&jy={spent.year}&jm={spent.month}"
+    return {
+        "ok": True,
+        "id": spend_id_out,
+        "title": title,
+        "redirect": target,
+        "year": spent.year,
+        "month": spent.month,
+    }, 200, None
+
+
+def soft_delete_spend(db: Session, user: User, spend_id: int) -> tuple[dict, int]:
+    item = db.get(DailySpend, spend_id)
+    if item is None or item.user_id != user.id or item.deleted_at is not None:
+        return {"ok": False, "error": "not_found"}, 404
+    item.deleted_at = utcnow()
+    db.commit()
+    return {"ok": True, "id": item.id}, 200
+
+
+def _save_daily_spend(
+    request: Request,
+    db: Session,
+    user: User,
+    spend_id: int | None,
+    amount_toman: str,
+    year: str,
+    month: str,
+    day: str,
+    category_id: str,
+    note: str,
+    parent_id: str,
+    jy: str,
+    jm: str,
+) -> HTMLResponse | RedirectResponse:
+    payload, status, form = apply_spend_write(
+        db, user, spend_id, amount_toman, year, month, day, category_id, note, parent_id,
+    )
+    wants_json = "application/json" in request.headers.get("accept", "")
+    if status == 422:
+        if wants_json:
+            return JSONResponse(payload, status_code=422)
+        return _render_daily_error(
+            request,
+            db,
+            user,
+            None,
+            form or _spend_form_dict(amount_toman, year, month, day, category_id, note, parent_id),
+            jy=jy,
+            jm=jm,
+            editing_spend_id=spend_id,
+            spend_errors=payload.get("fields") or {},
+        )
+    if status == 404:
+        if wants_json:
+            return JSONResponse(payload, status_code=404)
+        from app.errors import html_error_response
+        return html_error_response(request, 404)
     if wants_json:
-        return JSONResponse({"ok": True, "redirect": target})
-    return RedirectResponse(target, status_code=303)
+        # Web AJAX still expects only ok + redirect; native /api/spends returns the fuller payload.
+        return JSONResponse({"ok": True, "redirect": payload["redirect"]})
+    flash(request, payload["title"])
+    return RedirectResponse(payload["redirect"], status_code=303)
 
 
 def _render_daily_error(
@@ -698,16 +745,14 @@ async def profile_delete_spend(
         if wants_json:
             return JSONResponse({"ok": False, "error": "login"}, status_code=401, headers=_NO_STORE)
         return redirect_to_login(request)
-    item = db.get(DailySpend, spend_id)
-    if item is None or item.user_id != user.id or item.deleted_at is not None:
+    payload, status = soft_delete_spend(db, user, spend_id)
+    if status != 200:
         if wants_json:
-            return JSONResponse({"ok": False, "error": "not_found"}, status_code=404, headers=_NO_STORE)
+            return JSONResponse(payload, status_code=status, headers=_NO_STORE)
         from app.errors import html_error_response
         return html_error_response(request, 404)
-    item.deleted_at = utcnow()
-    db.commit()
     if wants_json:
-        return JSONResponse({"ok": True, "id": item.id}, headers=_NO_STORE)
+        return JSONResponse(payload, headers=_NO_STORE)
     flash(request, "خرج روزانه حذف شد.")
     target = f"/dashboard?tab=daily&jy={jy}&jm={jm}"
     if page.isdigit() and int(page) > 1:

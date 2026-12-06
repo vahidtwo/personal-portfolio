@@ -1,8 +1,8 @@
 """JSON mirrors of the signed-in tabs for the native Android screens.
 
 Each endpoint calls the same functions the HTML pages and forms use, so web and app show and save the
-same thing. The GET endpoints write no user data. The settings writes need the session CSRF token in
-X-CSRF-Token. No response carries the salary or the salary-derived «مانده»: those stay behind
+same thing. GET endpoints write no user data. Settings and spends writes need the session CSRF token
+in X-CSRF-Token. No response carries the salary or the salary-derived «مانده»: those stay behind
 GET /api/salary, fetched on tap.
 """
 from __future__ import annotations
@@ -228,7 +228,61 @@ async def api_spends(request: Request, db: Session = Depends(get_db)):
         "has_any": view["daily_has_any"],
         "today": view["daily_today_parts"],
         "yesterday": view["daily_yesterday_parts"],
+        "month_name": view["daily_month_name"],
+        "is_future_month": view["daily_is_future_month"],
+        "more_label": view["daily_more_label"],
     })
+
+
+def _spend_write_fields(data: dict) -> dict[str, str]:
+    return {
+        "amount_toman": _text(data, "amount_toman"),
+        "year": _text(data, "year"),
+        "month": _text(data, "month"),
+        "day": _text(data, "day"),
+        "category_id": _text(data, "category_id"),
+        "note": _text(data, "note"),
+        "parent_id": _text(data, "parent_id"),
+    }
+
+
+async def _api_spend_write(request: Request, db: Session, spend_id: int | None) -> JSONResponse:
+    """JSON create/edit for the native خرج‌ها screen; same validation as POST /profile/spends."""
+    from app.spends import apply_spend_write
+
+    require_csrf(request, request.headers.get("x-csrf-token"))
+    user = get_authenticated_user(request, db)
+    if user is None:
+        return _login_required()
+    fields = _spend_write_fields(await _json_body(request))
+    payload, status, _ = apply_spend_write(
+        db, user, spend_id,
+        fields["amount_toman"], fields["year"], fields["month"], fields["day"],
+        fields["category_id"], fields["note"], fields["parent_id"],
+    )
+    return _json(payload, status_code=status)
+
+
+@router.post("/spends")
+async def api_spends_create(request: Request, db: Session = Depends(get_db)):
+    return await _api_spend_write(request, db, None)
+
+
+@router.post("/spends/{spend_id}")
+async def api_spends_update(spend_id: int, request: Request, db: Session = Depends(get_db)):
+    return await _api_spend_write(request, db, spend_id)
+
+
+@router.post("/spends/{spend_id}/delete")
+async def api_spends_delete(spend_id: int, request: Request, db: Session = Depends(get_db)):
+    from app.spends import soft_delete_spend
+
+    require_csrf(request, request.headers.get("x-csrf-token"))
+    user = get_authenticated_user(request, db)
+    if user is None:
+        return _login_required()
+    payload, status = soft_delete_spend(db, user, spend_id)
+    return _json(payload, status_code=status)
 
 
 def _next_strip(nearest: dict | None) -> dict | None:

@@ -201,3 +201,65 @@ def test_tab_endpoints_do_not_write(client, no_network, clock):
     assert (db.query(Debt).count(), db.query(MonthlyExpense).count(), db.query(DailySpend).count()) == counts
     db.close()
     assert _quantities() == before
+
+
+def _csrf_header(client):
+    return {"X-CSRF-Token": client.get("/api/auth/csrf").json()["csrf"]}
+
+
+def _child_id(client) -> int:
+    cats = client.get("/api/categories").json()["categories"]
+    return cats[0]["children"][0]["id"]
+
+
+def test_api_spends_write_create_edit_delete(client, no_network, clock):
+    from app.db import SessionLocal
+    from app.models import DailySpend
+
+    _register(client)
+    child = _child_id(client)
+    today = client.get("/api/spends").json()["today"]
+    body = {
+        "amount_toman": "125000",
+        "year": str(today[0]),
+        "month": str(today[1]),
+        "day": str(today[2]),
+        "category_id": str(child),
+        "note": "نان",
+    }
+    assert client.post("/api/spends", json=body).status_code == 400
+    created = client.post("/api/spends", json=body, headers=_csrf_header(client))
+    assert created.status_code == 200 and created.json()["ok"] is True
+    spend_id = created.json()["id"]
+    db = SessionLocal()
+    row = db.get(DailySpend, spend_id)
+    assert row is not None and Decimal(row.amount_toman) == Decimal("125000") and row.note == "نان"
+    db.close()
+
+    edited = client.post(
+        f"/api/spends/{spend_id}",
+        json={**body, "amount_toman": "150000", "note": "شیر"},
+        headers=_csrf_header(client),
+    )
+    assert edited.status_code == 200 and edited.json()["ok"] is True
+    db = SessionLocal()
+    row = db.get(DailySpend, spend_id)
+    assert Decimal(row.amount_toman) == Decimal("150000") and row.note == "شیر"
+    db.close()
+
+    bad = client.post(
+        "/api/spends",
+        json={**body, "amount_toman": "۰"},
+        headers=_csrf_header(client),
+    )
+    assert bad.status_code == 422 and "amount_toman" in bad.json()["fields"]
+
+    deleted = client.post(f"/api/spends/{spend_id}/delete", json={}, headers=_csrf_header(client))
+    assert deleted.status_code == 200 and deleted.json() == {"ok": True, "id": spend_id}
+    db = SessionLocal()
+    assert db.get(DailySpend, spend_id).deleted_at is not None
+    db.close()
+
+
+def test_api_spends_write_needs_login(client):
+    assert client.post("/api/spends", json={}, headers={"X-CSRF-Token": "x"}).status_code in (400, 401)

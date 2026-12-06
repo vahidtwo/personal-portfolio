@@ -113,10 +113,11 @@ def test_asset_week_chip(client):
 
     view = _view(btc=(1, 110), cash=(5, None), gold=(1, 50))
     rows = {r.key: r for r in view.rows}
-    assert asset_week_change(rows["btc"], {"btc": Decimal("100")})[0] == {"kind": "up", "label": "▲ ۱۰٪"}
-    assert asset_week_change(rows["gold"], {"gold": Decimal("50")})[0]["label"] == "بدون تغییر"
-    assert asset_week_change(rows["btc"], None)[0]["label"] == "—"
-    assert asset_week_change(rows["cash"], None)[0]["label"] == "بدون تغییر"
+    assert asset_week_change(rows["btc"], [100.0, 110.0])[0] == {"kind": "up", "label": "▲ ۱۰٪"}
+    assert asset_week_change(rows["gold"], [50.0, 50.0])[0]["label"] == "بدون تغییر"
+    assert asset_week_change(rows["btc"], [])[0]["label"] == "—"
+    assert asset_week_change(rows["btc"], [100.0])[0]["label"] == "—"
+    assert asset_week_change(rows["cash"], [1.0, 2.0])[0]["label"] == "بدون تغییر"
 
 
 def test_chart_one_point_per_day_and_week(client):
@@ -333,7 +334,7 @@ def test_dashboard_without_history_shows_dash(client, no_network):
 
 
 def test_four_assets_with_different_moves_show_four_different_7d_chips(client, no_network):
-    """Each asset's «۷ روز» chip uses its own unit price vs its own price 7 days ago."""
+    """Each asset's «۷ روز» chip uses first → last of its own week_trends series."""
     from app.db import SessionLocal
     from app.models import PortfolioSnapshot, User
 
@@ -345,7 +346,8 @@ def test_four_assets_with_different_moves_show_four_different_7d_chips(client, n
     client.post("/profile", data={"btc": "1", "eth": "1", "gold_grams": "1", "usd": "10", "csrf": _csrf(client)})
     db = SessionLocal()
     user = db.query(User).filter(User.username == "alice").one()
-    db.add(PortfolioSnapshot(user_id=user.id, taken_at=datetime.now(timezone.utc) - timedelta(days=7),
+    # Inside the 7-day chart window (exact days=7 is dropped by the hard cutoff once the request runs).
+    db.add(PortfolioSnapshot(user_id=user.id, taken_at=datetime.now(timezone.utc) - timedelta(days=6, hours=12),
                              total_toman=Decimal("1"),
                              breakdown_json=json.dumps({"total": "1", "unit_price": then_prices})))
     db.commit()

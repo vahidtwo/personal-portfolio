@@ -39,7 +39,7 @@ def test_series_empty_and_sparse():
     assert sparkline("gold", "طلا", [5.0], {"kind": "none", "label": "—"}, 72) is None
 
 
-def test_flat_line_straight_and_direction_follows_chip():
+def test_flat_line_straight_and_direction_follows_series():
     assert sparkline_path([3.0, 3.0, 3.0]) == "M 2,12.0 L 70,12.0"
     up = sparkline("gold", "طلا", [1.0, 2.0], {"kind": "up", "label": "▲ ۱۰۰٪"}, 72)
     assert up["kind"] == "up" and up["label"] == "قیمت واحد طلا در ۷ روز گذشته: بالا رفت، ۱۰۰٪"
@@ -47,6 +47,23 @@ def test_flat_line_straight_and_direction_follows_chip():
     assert down["kind"] == "down" and down["label"].endswith("پایین آمد، ۵۰٪") and down["width"] == 64
     flat = sparkline("usd", "دلار", [1.0, 1.0], {"kind": "flat", "label": "بدون تغییر"}, 72)
     assert flat["label"].endswith(": بدون تغییر")
+
+
+def test_chip_and_spark_share_series_when_7d_ref_would_say_up():
+    """Down path (first>last) must match a down chip even if an old ~7d reference was lower."""
+    from app.dashboard import asset_week_change
+
+    row = SimpleNamespace(key="usd", unit_price=Decimal("108"), name_fa="دلار آمریکا")
+    values = [120.0, 118.0, 110.0, 108.0]  # slopes down
+    # Old single-snapshot baseline (~7d ago at 100, live 108) would have been ▲ 8%.
+    old_ref_pct = (Decimal("108") - Decimal("100")) / Decimal("100") * Decimal("100")
+    assert old_ref_pct > 0
+    chip, _ = asset_week_change(row, values)
+    # Mismatched up-chip must not paint a down path green.
+    spark = sparkline("usd", "دلار آمریکا", values, {"kind": "up", "label": "▲ ۸٫۴۸٪"}, 72)
+    assert chip["kind"] == "down" and spark["kind"] == "down"
+    assert chip["kind"] == spark["kind"]
+    assert "پایین آمد" in spark["label"] and "▲" not in spark["label"]
 
 
 def test_home_renders_charts_only_for_priced_rows(client, no_network):

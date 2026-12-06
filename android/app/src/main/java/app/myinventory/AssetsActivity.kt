@@ -54,6 +54,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
+import app.myinventory.assets.AssetDetailChartModel
 import app.myinventory.assets.AssetRow
 import app.myinventory.assets.AssetWriteResult
 import app.myinventory.assets.AssetsModel
@@ -84,7 +85,7 @@ import org.json.JSONObject
 
 /**
  * Native «دارایی‌ها» tab: list, qty edit, custom add/edit/delete (native confirms).
- * Uses GET/POST /api/assets + /api/custom-assets; chart/detail stays on web (A5).
+ * Uses GET/POST /api/assets + /api/custom-assets; tap priced rows for native chart when NATIVE_ASSET_DETAIL.
  */
 class AssetsActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -359,7 +360,18 @@ class AssetsActivity : AppCompatActivity() {
                 }
                 Spacer(Modifier.height(10.dp))
                 held.forEach { row ->
-                    HoldingItem(row, masked, onEdit = { onEditQty(row) })
+                    HoldingItem(
+                        row,
+                        masked,
+                        onEdit = { onEditQty(row) },
+                        onChart = {
+                            if (BuildConfig.NATIVE_ASSET_DETAIL &&
+                                AssetDetailChartModel.isChartableKey(row.key, row.hasPrice)
+                            ) {
+                                startActivity(AssetDetailChartActivity.intent(this@AssetsActivity, row.key))
+                            }
+                        },
+                    )
                     Spacer(Modifier.height(8.dp))
                 }
             }
@@ -416,10 +428,20 @@ class AssetsActivity : AppCompatActivity() {
     }
 
     @Composable
-    private fun HoldingItem(row: AssetRow, masked: Boolean, onEdit: () -> Unit) {
+    private fun HoldingItem(row: AssetRow, masked: Boolean, onEdit: () -> Unit, onChart: () -> Unit) {
         var menu by remember { mutableStateOf(false) }
+        val chartable = BuildConfig.NATIVE_ASSET_DETAIL &&
+            AssetDetailChartModel.isChartableKey(row.key, row.hasPrice)
         Row(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.surfaceContainerLow).padding(start = 12.dp, top = 8.dp, bottom = 8.dp),
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(14.dp))
+                .background(MaterialTheme.colorScheme.surfaceContainerLow)
+                .then(
+                    if (chartable) Modifier.clickable(onClick = onChart).semantics { contentDescription = "نمودار ${row.name}" }
+                    else Modifier,
+                )
+                .padding(start = 12.dp, top = 8.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(Modifier.weight(1f)) {
@@ -432,6 +454,9 @@ class AssetsActivity : AppCompatActivity() {
                     style = MaterialTheme.typography.bodySmall,
                     color = DaraiitoTheme.extended.textMuted,
                 )
+                if (chartable) {
+                    Text("نمودار", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                }
             }
             Column(horizontalAlignment = Alignment.End) {
                 Text(
@@ -445,6 +470,9 @@ class AssetsActivity : AppCompatActivity() {
                     Icon(AppIcons.More, contentDescription = null, tint = DaraiitoTheme.extended.textMuted)
                 }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                    if (chartable) {
+                        DropdownMenuItem(text = { Text("نمودار") }, onClick = { menu = false; onChart() })
+                    }
                     DropdownMenuItem(text = { Text("ویرایش موجودی") }, onClick = { menu = false; onEdit() })
                 }
             }

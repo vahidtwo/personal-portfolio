@@ -112,6 +112,45 @@ def test_no_tab_response_carries_the_salary(client, no_network, clock):
         assert "salary_toman" not in text and '"left"' not in text, path
 
 
+def test_assets_chart_json(client, no_network):
+    """Native A5 chart payload: same shape as web asset_detail_chart."""
+    import json
+    from datetime import datetime, timedelta, timezone
+    from decimal import Decimal
+
+    from app.db import SessionLocal
+    from app.models import PortfolioSnapshot, User
+    from tests.test_phase0_ui import _set_price
+
+    _register(client)
+    client.post("/profile", data={"gold_grams": "2", "csrf": _csrf(client, "/assets")})
+    _set_price("gold", "4210000")
+    now = datetime(2026, 12, 6, 12, 0, tzinfo=timezone.utc)
+    db = SessionLocal()
+    user = db.query(User).filter_by(username="alice").one()
+    for d in range(10, 0, -1):
+        at = (now - timedelta(days=d)).replace(tzinfo=None)
+        price = 4000000 + d * 10000
+        bd = {"total": str(price * 2), "gold": str(price * 2), "unit_price": {"gold": str(price)}}
+        db.add(
+            PortfolioSnapshot(
+                user_id=user.id,
+                taken_at=at,
+                total_toman=Decimal(str(price * 2)),
+                breakdown_json=json.dumps(bd),
+            )
+        )
+    db.commit()
+    db.close()
+    data = client.get("/api/assets/chart").json()
+    assert "now" in data and "gold" in data["assets"]
+    gold = data["assets"]["gold"]
+    assert gold["price"] == 4210000
+    assert len(gold["daily"]) >= 2
+    assert set(gold["daily"][0]) >= {"t", "o", "h", "l", "c", "label"}
+    assert "cash" not in data["assets"]
+
+
 def test_assets_json(client, no_network):
     _seed_all(client)
     data = client.get("/api/assets").json()

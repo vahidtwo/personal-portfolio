@@ -432,6 +432,12 @@ class SettingsActivity : AppCompatActivity() {
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        SettingsModel.REMINDER_WINDOW_COPY,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = DaraiitoTheme.extended.textMuted,
+                    )
                     Spacer(Modifier.height(16.dp))
                     status?.let { (kind, msg) -> AlertBox(kind, msg); Spacer(Modifier.height(12.dp)) }
                     Row(

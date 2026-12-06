@@ -15,7 +15,8 @@ def test_flag_keeps_web_fallback():
     g = _read(APP / "build.gradle.kts")
     assert 'buildConfigField("boolean", "NATIVE_SETTINGS", "true")' in g
     home = _read(KT / "HomeActivity.kt")
-    assert 'item.key == "settings" && BuildConfig.NATIVE_SETTINGS' in home and "else openWeb(item.href)" in home
+    assert 'item.key == "settings" && BuildConfig.NATIVE_SETTINGS' in home
+    assert "else -> openWeb(item.href)" in home or "else -> openWeb" in home or "else openWeb(item.href)" in home
 
 
 def test_activity_registered_not_exported():

@@ -54,4 +54,9 @@ object AppIcons {
     val Alert = icon("alert", circle(12f, 12f, 9f), "M12 7.5v5.5", dots = listOf(circle(12f, 16.2f, 1f)))
     val Refresh = icon("refresh", "M4 12a8 8 0 1 0 2.34-5.66", "M4 4v6h6")
     val Check = icon("check", circle(12f, 12f, 9f), "M8 12.2l2.7 2.7L16 9.6")
+    /** Horizontal ⋯ for row overflow menus (web .sp-dots). */
+    val More = icon(
+        "more",
+        dots = listOf(circle(5f, 12f, 1.8f), circle(12f, 12f, 1.8f), circle(19f, 12f, 1.8f)),
+    )
 }

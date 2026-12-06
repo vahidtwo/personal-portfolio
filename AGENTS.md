@@ -16,7 +16,7 @@ scripts/build-android-apk.sh                         # Android APK (Docker) -> a
 ## Stack
 - Python 3.12, FastAPI, SQLAlchemy, Jinja2, vanilla JS, Chart.js. SQLite + alembic (`app/migrations/versions/`, runs `upgrade head` on startup).
 - Single uvicorn worker (in-process hourly scheduler). Deploys automatically on merge to `main`.
-- Android app in `android/` (Kotlin), package `app.myinventory`. Login and home are native Compose screens; other tabs use the WebView.
+- Android app in `android/` (Kotlin), package `app.myinventory`. Login, home, settings, and خرج‌ها are native; remaining tabs still use the WebView.
 
 ## Layout
 - `app/` routes and logic · `app/templates/` Jinja · `app/static/` JS/CSS, `sw.js`, `offline.html`

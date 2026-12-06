@@ -379,7 +379,11 @@ class HomeActivity : AppCompatActivity() {
     private fun openPendingTarget() {
         val path = pendingTarget
         when (NotificationTarget.action(path, NativeSession.signedIn())) {
-            NotificationTarget.Action.OPEN -> { pendingTarget = null; intent?.removeExtra(NotificationTarget.EXTRA); openWeb(path!!) }
+            NotificationTarget.Action.OPEN -> {
+                pendingTarget = null
+                intent?.removeExtra(NotificationTarget.EXTRA)
+                openPath(path!!)
+            }
             NotificationTarget.Action.AFTER_LOGIN, NotificationTarget.Action.NONE -> Unit
         }
     }
@@ -807,15 +811,29 @@ class HomeActivity : AppCompatActivity() {
         return dp(WebNav.GAP_DP) + ((labelLinePx() - (fm.descent - fm.ascent)) / 2).toInt()
     }
 
-    /** The settings tab is native when NATIVE_SETTINGS is on; every other tab is still the web page. */
+    /** Settings and خرج‌ها are native when their flags are on; other tabs stay on the web page. */
     private fun openTab(item: WebNav.Item) {
-        if (item.key == "settings" && BuildConfig.NATIVE_SETTINGS) startActivity(Intent(this, SettingsActivity::class.java))
-        else openWeb(item.href)
+        when {
+            item.key == "settings" && BuildConfig.NATIVE_SETTINGS ->
+                startActivity(Intent(this, SettingsActivity::class.java))
+            item.key == "spending" && BuildConfig.NATIVE_SPENDS ->
+                startActivity(Intent(this, SpendsActivity::class.java))
+            else -> openWeb(item.href)
+        }
     }
 
-    private fun openWeb(path: String) {
-        startActivity(Intent(this, MainActivity::class.java).putExtra(MainActivity.EXTRA_PATH, path))
+    private fun openPath(path: String) {
+        if (BuildConfig.NATIVE_SPENDS && app.myinventory.spends.SpendsModel.isDailyPath(path)) {
+            startActivity(
+                Intent(this, SpendsActivity::class.java)
+                    .putExtra(SpendsActivity.EXTRA_OPEN_ADD, app.myinventory.spends.SpendsModel.wantsAddForm(path)),
+            )
+        } else {
+            startActivity(Intent(this, MainActivity::class.java).putExtra(MainActivity.EXTRA_PATH, path))
+        }
     }
+
+    private fun openWeb(path: String) = openPath(path)
 
     companion object {
         private const val PREWARM_DELAY_MS = 1500L

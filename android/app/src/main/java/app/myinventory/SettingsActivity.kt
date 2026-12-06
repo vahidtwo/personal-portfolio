@@ -535,6 +535,10 @@ class SettingsActivity : AppCompatActivity() {
                 startActivity(Intent(this, HomeActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP))
                 finish()
             }
+            "spending" -> if (BuildConfig.NATIVE_SPENDS) {
+                startActivity(Intent(this, SpendsActivity::class.java))
+                finish()
+            } else WebNav.ITEMS.firstOrNull { it.key == key }?.let { openWeb(it.href); finish() }
             else -> WebNav.ITEMS.firstOrNull { it.key == key }?.let { openWeb(it.href); finish() }
         }
     }

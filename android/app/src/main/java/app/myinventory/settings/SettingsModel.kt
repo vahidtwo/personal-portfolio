@@ -111,6 +111,10 @@ object SettingsModel {
         else -> ""
     }
 
+    /** B7.4: same 20:00 reminder-window copy as web settings «اعلان‌ها» (#push-reminder-window). */
+    const val REMINDER_WINDOW_COPY =
+        "یادآوری اقساط حدود ساعت ۲۰:۰۰ به وقت تهران فرستاده می‌شود."
+
     /** Same copy as web confirm-dialog.js «mcp-new». */
     const val MCP_NEW_TITLE = "توکن MCP تازه ساخته شود؟"
     const val MCP_NEW_BODY =

@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Loading cover shots</title>
+  <style>
+    :root { --bg: #050608; --muted: #1b2030; --text: #f4f6fb; --accent: #3ee0b8; }
+    html[data-theme="light"] { --bg: #eef1f8; --muted: #e6eaf3; --text: #0b1220; --accent: #08735a; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--text); font-family: Vazirmatn, Tahoma, sans-serif; min-height: 100vh; }
+    .phone { width: 390px; height: 844px; margin: 0 auto; position: relative; overflow: hidden; background: var(--bg); }
+    .cover { position: absolute; inset: 0; display: grid; place-items: center; background: var(--bg); }
+    .logo {
+      width: 160px; height: 160px; border-radius: 36px;
+      background: linear-gradient(145deg, var(--accent), color-mix(in srgb, var(--accent) 55%, #04120e));
+      display: grid; place-items: center; color: #04120e; font-weight: 800; font-size: 42px; letter-spacing: -1px;
+    }
+    .home { padding: 24px 16px; }
+    .top { display: flex; align-items: center; gap: 8px; height: 56px; font-weight: 700; font-size: 17px; }
+    .dot { width: 28px; height: 28px; border-radius: 8px; background: var(--accent); }
+    .skel { border-radius: 16px; background: var(--muted); margin-top: 12px; }
+    .nav {
+      position: absolute; left: 0; right: 0; bottom: 0; height: 64px;
+      display: grid; grid-template-columns: repeat(5, 1fr); place-items: center;
+      border-top: 1px solid color-mix(in srgb, var(--text) 10%, transparent);
+      background: color-mix(in srgb, var(--bg) 92%, transparent); font-size: 11px; color: color-mix(in srgb, var(--text) 55%, transparent);
+    }
+    .label { position: absolute; top: 12px; left: 12px; right: 12px; font-size: 12px; opacity: .55; }
+  </style>
+  <script>
+    (function () {
+      var q = new URLSearchParams(location.search);
+      window.__S = { t: q.get("t") || "dark", s: q.get("s") || "cover" };
+      document.documentElement.dataset.theme = window.__S.t;
+    })();
+  </script>
+</head>
+<body>
+  <div class="phone" id="phone"></div>
+  <script>
+    (function () {
+      var s = window.__S.s, t = window.__S.t, phone = document.getElementById("phone");
+      if (s === "cover") {
+        phone.innerHTML =
+          '<div class="label">WebView tab cover · ' + t + '</div>' +
+          '<div class="cover"><div class="logo" aria-label="دارایی‌تو">د</div></div>';
+        return;
+      }
+      // native home cold start (no cache): skeleton immediately
+      phone.innerHTML =
+        '<div class="label">Native home cold · ' + t + '</div>' +
+        '<div class="home">' +
+          '<div class="top"><span class="dot"></span><span>دارایی‌تو</span></div>' +
+          '<div class="skel" style="height:150px"></div>' +
+          '<div class="skel" style="height:90px"></div>' +
+          '<div class="skel" style="height:90px"></div>' +
+          '<div class="skel" style="height:220px"></div>' +
+        '</div>' +
+        '<nav class="nav"><span>خانه</span><span>دارایی‌ها</span><span>خرج‌ها</span><span>بدهی‌ها</span><span>تنظیمات</span></nav>';
+    })();
+  </script>
+</body>
+</html>

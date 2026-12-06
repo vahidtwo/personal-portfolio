@@ -49,4 +49,14 @@ class StartupGateTest {
         g.created(500)
         assertTrue(g.keepSplash(600))
     }
+
+    @Test fun coverShowImmediateUntilFirstPaintThenDelayed() {
+        assertTrue(StartupGate.coverShowDelayMs(false) == 0L)
+        assertTrue(StartupGate.coverShowDelayMs(true) == StartupGate.COVER_DELAY_MS)
+        val g = StartupGate()
+        g.created(0)
+        assertTrue(StartupGate.coverShowDelayMs(g.hasPainted) == 0L)
+        g.firstPaint(10, "https://daraiito.ir/dashboard")
+        assertTrue(StartupGate.coverShowDelayMs(g.hasPainted) == StartupGate.COVER_DELAY_MS)
+    }
 }

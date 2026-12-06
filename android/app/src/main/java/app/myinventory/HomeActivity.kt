@@ -484,8 +484,8 @@ class HomeActivity : AppCompatActivity() {
             lastHome = cached.first; lastSavedAt = cached.second
             renderHome(cached.first, cached.second, fromCache = true)
         } else {
-            content.removeAllViews()
-            main.postDelayed({ if (screen == Screen.HOME && lastHome == null) renderSkeleton() }, 1000)
+            // No cache: show skeleton immediately (avoid a blank home for up to 1s).
+            renderSkeleton()
         }
         fetchHome()
         // A6: no general WebView shell — skip prewarm (admin/force-web is rare).

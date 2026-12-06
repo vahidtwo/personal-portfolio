@@ -159,6 +159,15 @@ def remove_device_token(db: Session, user: User, token: str) -> None:
         db.delete(row)
 
 
+def clear_user_device_tokens(db: Session, user_id: int) -> int:
+    """Remove every registered push token for this account. Returns how many rows were deleted."""
+    return (
+        db.query(PushDeviceToken)
+        .filter(PushDeviceToken.user_id == user_id)
+        .delete(synchronize_session=False)
+    )
+
+
 def service_worker_firebase_snippet() -> str:
     """Prepended to /sw.js: the click owner first, then the Firebase SDK, before any other worker code."""
     click = """// Registered before the Firebase SDK so this handler, not the SDK's, opens every push tap.
@@ -293,6 +302,10 @@ def send_push_detailed(
     data: dict[str, str] | None = None,
 ) -> PushResult:
     result = PushResult()
+    user = db.query(User).filter(User.id == user_id).one_or_none()
+    if user is not None and not user.push_notifications_enabled:
+        result.error = "disabled"
+        return result
     rows = db.query(PushDeviceToken).filter(PushDeviceToken.user_id == user_id).all()
     for row in rows:
         platform = row.platform if row.platform in PLATFORMS else "web"

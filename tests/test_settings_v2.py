@@ -203,10 +203,12 @@ def test_logout_and_revoke_use_in_app_dialog(client, no_network):
     assert "confirm(" not in html
     assert html.count('action="/logout" class="settings-row-form" data-confirm="logout"') == 1
     assert 'class="settings-row-form" data-confirm="logout"' in html and 'data-confirm="revoke"' in html
+    assert 'data-confirm="mcp-new"' in html
     assert "/static/confirm-dialog.js" in client.get("/dashboard").text
     js = (STATIC / "confirm-dialog.js").read_text(encoding="utf-8")
     assert "confirm(" not in js.replace("data-confirm", "").replace("dataset.confirm", "")
     assert 'role", "alertdialog"' in js and 'aria-modal", "true"' in js and '"Escape"' in js
     assert "از حساب خارج شوید؟" in js and "توکن MCP غیرفعال شود؟" in js and "cancel.focus()" in js
+    assert "توکن MCP تازه ساخته شود؟" in js and '"mcp-new"' in js
     # logout itself still works with the same POST
     assert client.post("/logout", data={"csrf": _csrf(client)}, follow_redirects=False).status_code in (302, 303)

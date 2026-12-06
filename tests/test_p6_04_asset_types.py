@@ -69,7 +69,7 @@ def alice(client, no_network):
 
 # ---- migration --------------------------------------------------------------------------------------
 
-def test_single_alembic_head_is_0019():
+def test_single_alembic_head_is_0020():
     from pathlib import Path
 
     from alembic.config import Config
@@ -78,7 +78,8 @@ def test_single_alembic_head_is_0019():
     cfg = Config()
     cfg.set_main_option("script_location", str(Path(__file__).resolve().parents[1] / "app/migrations"))
     script = ScriptDirectory.from_config(cfg)
-    assert script.get_heads() == ["0019_holdings_buy_price"]
+    assert script.get_heads() == ["0020_push_notifications_enabled"]
+    assert script.get_revision("0020_push_notifications_enabled").down_revision == "0019_holdings_buy_price"
     assert script.get_revision("0019_holdings_buy_price").down_revision == "0018_custom_assets"
 
 

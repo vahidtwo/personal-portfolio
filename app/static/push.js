@@ -300,10 +300,11 @@
   }
 
   var TEST_ERROR_TEXT = {
-    "no-devices": "هنوز دستگاهی ثبت نشده. اول «فعال‌سازی اعلان» را بزنید.",
+    "no-devices": "هنوز دستگاهی ثبت نشده. اول «فعال‌سازی اعلان روی این دستگاه» را بزنید.",
+    disabled: "اعلان‌ها خاموش است. اول سوئیچ اعلان‌ها را روشن کنید.",
     unconfigured: "ارسال اعلان روی سرور تنظیم نشده است.",
     "send-failed": "سرور نتوانست به سرویس اعلان گوگل وصل شود.",
-    "not-delivered": "سرویس اعلان، دستگاه‌های ثبت‌شده را نپذیرفت. دوباره «فعال‌سازی اعلان» را بزنید.",
+    "not-delivered": "سرویس اعلان، دستگاه‌های ثبت‌شده را نپذیرفت. دوباره «فعال‌سازی اعلان روی این دستگاه» را بزنید.",
     login: "دوباره وارد شوید.",
     csrf: "صفحه را تازه کنید و دوباره امتحان کنید.",
   };
@@ -329,29 +330,122 @@
       });
   }
 
+  var pushSettings = document.getElementById("push-settings");
+  var pushSwitch = document.getElementById("push-switch");
+  var pushHint = document.getElementById("push-switch-hint");
+  var enableWrap = document.getElementById("push-enable-wrap");
   var enableBtn = document.getElementById("push-enable");
+  var testForm = document.getElementById("push-test-form");
+  var notificationsOn = true;
+  var prefsBusy = false;
+
+  function csrfToken() {
+    if (pushSettings && pushSettings.dataset.csrf) return pushSettings.dataset.csrf;
+    if (testForm) {
+      var input = testForm.querySelector('input[name="csrf"]');
+      if (input) return input.value;
+    }
+    return "";
+  }
+
+  function setSwitchUi(on) {
+    notificationsOn = !!on;
+    if (pushSwitch) {
+      pushSwitch.setAttribute("aria-checked", notificationsOn ? "true" : "false");
+    }
+    if (pushHint) {
+      pushHint.textContent = notificationsOn
+        ? "روشن است. برای دریافت اعلان روی این دستگاه، فعال‌سازی را بزنید."
+        : "خاموش است. اعلان برای این حساب فرستاده نمی‌شود.";
+    }
+    if (enableWrap) enableWrap.hidden = !notificationsOn;
+    if (testForm) testForm.hidden = !notificationsOn;
+  }
+
+  function setPrefs(enabled) {
+    if (prefsBusy) return Promise.resolve(null);
+    prefsBusy = true;
+    if (pushSwitch) pushSwitch.setAttribute("aria-disabled", "true");
+    setStatus(enabled ? "در حال روشن کردن اعلان‌ها…" : "در حال خاموش کردن اعلان‌ها…", false);
+    return postJson("/api/push/prefs", { csrf: csrfToken(), enabled: !!enabled })
+      .then(function (res) {
+        prefsBusy = false;
+        if (pushSwitch) pushSwitch.removeAttribute("aria-disabled");
+        if (!res || !res.ok) {
+          var code = (res && res.error) || "unknown";
+          setStatus(
+            code === "csrf" ? TEST_ERROR_TEXT.csrf
+              : code === "login" ? TEST_ERROR_TEXT.login
+              : "ذخیرهٔ تنظیم اعلان ممکن نشد. دوباره امتحان کنید.",
+            true
+          );
+          return null;
+        }
+        setSwitchUi(!!res.notifications_enabled);
+        if (!res.notifications_enabled) {
+          setStatus("اعلان‌ها خاموش شد.", false);
+        } else {
+          setStatus("اعلان‌ها روشن شد. «فعال‌سازی اعلان روی این دستگاه» را بزنید.", false);
+        }
+        return res;
+      })
+      .catch(function () {
+        prefsBusy = false;
+        if (pushSwitch) pushSwitch.removeAttribute("aria-disabled");
+        setStatus("ذخیرهٔ تنظیم اعلان ممکن نشد. اتصال را بررسی کنید.", true);
+        return null;
+      });
+  }
+
+  function enableThisDevice() {
+    if (inApp) enableApp();
+    else enableWeb();
+  }
+
   if (enableBtn) {
     enableBtn.addEventListener("click", function () {
-      if (inApp) enableApp();
-      else enableWeb();
+      if (!notificationsOn) {
+        setPrefs(true).then(function (res) {
+          if (res && res.notifications_enabled) enableThisDevice();
+        });
+        return;
+      }
+      enableThisDevice();
     });
   }
 
-  var testForm = document.getElementById("push-test-form");
+  if (pushSwitch) {
+    pushSwitch.addEventListener("click", function () {
+      if (prefsBusy) return;
+      var next = pushSwitch.getAttribute("aria-checked") !== "true";
+      setPrefs(next).then(function (res) {
+        if (res && res.notifications_enabled) enableThisDevice();
+      });
+    });
+  }
+
   if (testForm) {
     testForm.addEventListener("submit", function (event) {
       event.preventDefault();
-      var input = testForm.querySelector('input[name="csrf"]');
-      sendTest(input ? input.value : "");
+      if (!notificationsOn) {
+        setStatus(TEST_ERROR_TEXT.disabled, true);
+        return;
+      }
+      sendTest(csrfToken());
     });
   }
 
-  if (document.getElementById("push-settings")) {
+  if (pushSettings) {
     getStatus()
       .then(function (st) {
         if (!st || !st.ok) return;
+        setSwitchUi(st.notifications_enabled !== false);
         var d = st.devices || {};
         var total = (d.web || 0) + (d.android || 0);
+        if (!notificationsOn) {
+          setStatus("اعلان‌ها خاموش است.", false);
+          return;
+        }
         if (!st.server) setStatus("ارسال اعلان روی سرور تنظیم نشده است.", true);
         else if (inApp && !st.android) setStatus("اعلان اپ روی سرور تنظیم نشده است.", true);
         else if (total) setStatus(fa(total) + " دستگاه برای اعلان ثبت شده است.", false);
@@ -360,9 +454,15 @@
   }
 
   if (!inApp && !configError && typeof Notification !== "undefined" && Notification.permission === "granted" && "serviceWorker" in navigator) {
-    initMessaging().catch(function (err) {
-      if (window.console) console.warn("push refresh failed", (err && err.step) || "", (err && err.detail) || err);
-      if (document.getElementById("push-settings")) showWebError(err);
-    });
+    getStatus()
+      .then(function (st) {
+        if (st && st.ok && st.notifications_enabled === false) return null;
+        return initMessaging();
+      })
+      .catch(function (err) {
+        if (!err) return;
+        if (window.console) console.warn("push refresh failed", (err && err.step) || "", (err && err.detail) || err);
+        if (document.getElementById("push-settings")) showWebError(err);
+      });
   }
 })();

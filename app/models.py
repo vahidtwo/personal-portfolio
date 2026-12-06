@@ -53,6 +53,10 @@ class User(Base):
     last_login_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     # NULL = active. Set = the user closed the account; it is purged after the grace period.
     close_requested_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # Settings «اعلان‌ها» switch. False = do not send push (device tokens are cleared on turn-off).
+    push_notifications_enabled: Mapped[bool] = mapped_column(
+        Boolean, default=True, server_default="1", nullable=False
+    )
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
     snapshots: Mapped[list["PortfolioSnapshot"]] = relationship(back_populates="user")

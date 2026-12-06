@@ -1,11 +1,16 @@
 package app.myinventory
 
+import android.Manifest
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -25,9 +30,11 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -49,6 +56,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import app.myinventory.settings.SettingsData
@@ -84,11 +92,17 @@ import kotlinx.coroutines.withContext
 import org.json.JSONObject
 
 /**
- * Native «تنظیمات» tab: account, appearance, salary, password and logout.
+ * Native «تنظیمات» tab: account, appearance, salary, password, اعلان‌ها, MCP and logout.
  * The salary is shown only after «نمایش», kept in screen state only, and dropped when the screen stops.
  * It is never cached, saved to preferences or logged.
  */
 class SettingsActivity : AppCompatActivity() {
+    private var pendingPushEnable: (() -> Unit)? = null
+    private val notifPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) {
+        pendingPushEnable?.invoke()
+        pendingPushEnable = null
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
@@ -101,7 +115,7 @@ class SettingsActivity : AppCompatActivity() {
         data class Ready(val data: SettingsData) : Load
     }
 
-    private enum class Page { MAIN, ACCOUNT, PASSWORD, SALARY }
+    private enum class Page { MAIN, ACCOUNT, PASSWORD, SALARY, NOTIFS, MCP }
 
     @Composable
     private fun SettingsRoot() {
@@ -134,6 +148,12 @@ class SettingsActivity : AppCompatActivity() {
                         onBack = { page = Page.MAIN })
                 }
                 Page.SALARY -> SalaryPage(onBack = { page = Page.MAIN })
+                Page.NOTIFS -> (load as? Load.Ready)?.let { ready ->
+                    NotifsPage(ready.data, onData = { load = Load.Ready(it) }, onBack = { page = Page.MAIN })
+                }
+                Page.MCP -> (load as? Load.Ready)?.let { ready ->
+                    McpPage(ready.data, onData = { load = Load.Ready(it) }, onBack = { page = Page.MAIN })
+                }
             }
         }
     }
@@ -142,7 +162,12 @@ class SettingsActivity : AppCompatActivity() {
 
     @OptIn(ExperimentalMaterial3Api::class)
     @Composable
-    private fun MainPage(load: Load, showSkeleton: Boolean, onRetry: () -> Unit, onOpen: (Page) -> Unit) {
+    private fun MainPage(
+        load: Load,
+        showSkeleton: Boolean,
+        onRetry: () -> Unit,
+        onOpen: (Page) -> Unit,
+    ) {
         var confirmLogout by remember { mutableStateOf(false) }
         var loggingOut by remember { mutableStateOf(false) }
         var theme by remember { mutableStateOf(AppTheme.current(this)) }
@@ -201,7 +226,12 @@ class SettingsActivity : AppCompatActivity() {
                                     trailing = MASK) { onOpen(Page.SALARY) }
                             },
                             {
-                                SettingsListItem(AppIcons.Bell, "اعلان‌ها", "در صفحهٔ وب باز می‌شود") { openWeb(WEB_PUSH) }
+                                SettingsListItem(
+                                    AppIcons.Bell, "اعلان‌ها", "روشن یا خاموش کردن اعلان‌های این حساب",
+                                    trailing = SettingsModel.notifsTrailing(d.notificationsEnabled),
+                                ) {
+                                    if (BuildConfig.NATIVE_NOTIFS_MCP) onOpen(Page.NOTIFS) else openWeb(WEB_PUSH)
+                                }
                             },
                             {
                                 SettingsListItem(AppIcons.Message, "ثبت خودکار خرج از پیامک", "فقط روی همین گوشی",
@@ -215,7 +245,14 @@ class SettingsActivity : AppCompatActivity() {
                         SectionLabel("اپ")
                         val appRows = mutableListOf<@Composable () -> Unit>(
                             { SettingsListItem(AppIcons.Phone, "نسخهٔ اپ", SettingsModel.versionLabel(BuildConfig.VERSION_NAME, ::faDigits), showChevron = false) },
-                            { SettingsListItem(AppIcons.Server, "پیشرفته: توکن MCP", "در صفحهٔ وب باز می‌شود") { openWeb(WEB_MCP) } },
+                            {
+                                SettingsListItem(
+                                    AppIcons.Server, "پیشرفته: توکن MCP", "دستیار فقط‌خواندنی به حسابتان",
+                                    trailing = SettingsModel.mcpTrailing(d.hasMcpToken),
+                                ) {
+                                    if (BuildConfig.NATIVE_NOTIFS_MCP) onOpen(Page.MCP) else openWeb(WEB_MCP)
+                                }
+                            },
                         )
                         if (d.isAdmin) appRows += { SettingsListItem(AppIcons.Shield, "مدیریت", "در صفحهٔ وب باز می‌شود") { openWeb("/admin") } }
                         ListCard(appRows)
@@ -264,6 +301,374 @@ class SettingsActivity : AppCompatActivity() {
         AppCard { SkeletonBlock(Modifier.fillMaxWidth(.3f)); Spacer(Modifier.height(12.dp)); SkeletonBlock(Modifier.fillMaxWidth(), 64.dp, 16.dp) }
         Spacer(Modifier.height(12.dp))
         AppCard { repeat(3) { SkeletonBlock(Modifier.fillMaxWidth(), 40.dp, 12.dp); Spacer(Modifier.height(12.dp)) } }
+    }
+
+    // ---------- اعلان‌ها ----------
+
+    @Composable
+    private fun NotifsPage(data: SettingsData, onData: (SettingsData) -> Unit, onBack: () -> Unit) {
+        var enabled by remember { mutableStateOf(data.notificationsEnabled) }
+        var devicesWeb by remember { mutableIntStateOf(data.devicesWeb) }
+        var devicesAndroid by remember { mutableIntStateOf(data.devicesAndroid) }
+        var busy by remember { mutableStateOf(false) }
+        var status by remember { mutableStateOf<Pair<AlertKind, String>?>(null) }
+        var pushState by remember { mutableStateOf(PushRegistrar.state(this)) }
+        var resumeTick by remember { mutableIntStateOf(0) }
+        LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+            resumeTick++
+            pushState = PushRegistrar.state(this@SettingsActivity)
+        }
+        val scope = rememberCoroutineScope()
+        LaunchedEffect(resumeTick, busy) {
+            if (pushState == PushState.PENDING) {
+                repeat(20) {
+                    delay(400)
+                    val s = PushRegistrar.state(this@SettingsActivity)
+                    pushState = s
+                    if (s != PushState.PENDING) {
+                        val hint = SettingsModel.pushRegisterHint(s)
+                        if (hint.isNotEmpty()) {
+                            status = (if (s == PushState.OK) AlertKind.Success else AlertKind.Error) to hint
+                        }
+                        if (s == PushState.OK) {
+                            val st = withContext(Dispatchers.IO) {
+                                runCatching { NativeSession.request("GET", "/api/push/status") }.getOrNull()
+                            }
+                            if (st?.status == 200) {
+                                val devices = st.json.optJSONObject("devices")
+                                devicesWeb = devices?.optInt("web") ?: devicesWeb
+                                devicesAndroid = devices?.optInt("android") ?: devicesAndroid
+                                enabled = st.json.optBoolean("notifications_enabled", enabled)
+                                onData(
+                                    data.copy(
+                                        notificationsEnabled = enabled,
+                                        devicesWeb = devicesWeb,
+                                        devicesAndroid = devicesAndroid,
+                                    ),
+                                )
+                            }
+                        }
+                        return@LaunchedEffect
+                    }
+                }
+            }
+        }
+
+        fun setPrefs(next: Boolean) {
+            busy = true
+            status = null
+            scope.launch {
+                val r = withContext(Dispatchers.IO) {
+                    runCatching { NativeSession.post("/api/push/prefs", JSONObject().put("enabled", next)) }.getOrNull()
+                }
+                busy = false
+                when {
+                    r == null -> status = AlertKind.Error to "ذخیرهٔ تنظیم اعلان ممکن نشد. اتصال را بررسی کنید."
+                    r.status == 401 -> goToLogin()
+                    r.status == 200 && r.json.optBoolean("ok") -> {
+                        val updated = SettingsModel.withPushPrefs(data, r.json)
+                        enabled = updated.notificationsEnabled
+                        devicesWeb = updated.devicesWeb
+                        devicesAndroid = updated.devicesAndroid
+                        onData(updated)
+                        status = AlertKind.Success to if (next) {
+                            "اعلان‌ها روشن شد. «فعال‌سازی اعلان روی این دستگاه» را بزنید."
+                        } else {
+                            "اعلان‌ها خاموش شد."
+                        }
+                    }
+                    else -> status = AlertKind.Error to "ذخیرهٔ تنظیم اعلان ممکن نشد. دوباره امتحان کنید."
+                }
+            }
+        }
+
+        fun enableThisDevice() {
+            status = null
+            val run = {
+                PushRegistrar.registerFcmToken(this@SettingsActivity, force = true)
+                pushState = PushState.PENDING
+            }
+            if (Build.VERSION.SDK_INT >= 33 &&
+                ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+            ) {
+                pendingPushEnable = run
+                notifPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+            } else {
+                run()
+            }
+        }
+
+        fun sendTest() {
+            busy = true
+            status = null
+            scope.launch {
+                val r = withContext(Dispatchers.IO) {
+                    runCatching { NativeSession.post("/api/push/test", JSONObject()) }.getOrNull()
+                }
+                busy = false
+                when {
+                    r == null -> status = AlertKind.Error to "ارسال اعلان آزمایشی ممکن نشد. اتصال را بررسی کنید."
+                    r.status == 401 -> goToLogin()
+                    r.status == 200 && r.json.optBoolean("ok") -> {
+                        val sent = r.json.optJSONObject("sent")
+                        val web = sent?.optInt("web") ?: 0
+                        val android = sent?.optInt("android") ?: 0
+                        status = AlertKind.Success to
+                            "اعلان آزمایشی فرستاده شد: وب ${faDigits(web.toString())}، اندروید ${faDigits(android.toString())}."
+                    }
+                    r.json.optString("error") == "disabled" ->
+                        status = AlertKind.Error to "اعلان‌ها خاموش است. اول سوئیچ اعلان‌ها را روشن کنید."
+                    else -> status = AlertKind.Error to "ارسال اعلان آزمایشی ممکن نشد."
+                }
+            }
+        }
+
+        Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
+            TopBar("اعلان‌ها", onBack)
+            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
+                AppCard {
+                    Text(
+                        "در اپ اندروید اعلان دریافت کنید. خاموش کردن، اعلان را برای همهٔ دستگاه‌های این حساب قطع می‌کند.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(Modifier.height(16.dp))
+                    status?.let { (kind, msg) -> AlertBox(kind, msg); Spacer(Modifier.height(12.dp)) }
+                    Row(
+                        Modifier.fillMaxWidth().semantics(mergeDescendants = true) {
+                            contentDescription = "اعلان‌ها ${if (enabled) "روشن" else "خاموش"}"
+                        },
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text("اعلان‌ها", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
+                            Text(
+                                if (enabled) "روشن است. برای دریافت اعلان روی این دستگاه، فعال‌سازی را بزنید."
+                                else "خاموش است. اعلان برای این حساب فرستاده نمی‌شود.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = DaraiitoTheme.extended.textMuted,
+                            )
+                        }
+                        Switch(
+                            checked = enabled,
+                            onCheckedChange = { if (!busy) setPrefs(it) },
+                            enabled = !busy,
+                        )
+                    }
+                    Spacer(Modifier.height(14.dp))
+                    Text(
+                        SettingsModel.deviceCountLabel(devicesWeb, devicesAndroid, ::faDigits),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = DaraiitoTheme.extended.textMuted,
+                    )
+                    if (!data.pushServer || !data.pushAndroid) {
+                        Spacer(Modifier.height(10.dp))
+                        AlertBox(AlertKind.Error, "ارسال اعلان روی سرور تنظیم نشده است.")
+                    }
+                    Spacer(Modifier.height(16.dp))
+                    PrimaryButton(
+                        "فعال‌سازی اعلان روی این دستگاه",
+                        { if (!busy && pushState != PushState.PENDING) enableThisDevice() },
+                        Modifier.fillMaxWidth(),
+                        busy = pushState == PushState.PENDING,
+                        enabled = enabled && data.pushAndroid,
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    SecondaryButton(
+                        "ارسال اعلان آزمایشی",
+                        { if (!busy) sendTest() },
+                        Modifier.fillMaxWidth(),
+                        busy = busy,
+                        enabled = enabled,
+                    )
+                }
+                Spacer(Modifier.height(24.dp))
+            }
+        }
+    }
+
+    // ---------- MCP ----------
+
+    @OptIn(ExperimentalMaterial3Api::class)
+    @Composable
+    private fun McpPage(data: SettingsData, onData: (SettingsData) -> Unit, onBack: () -> Unit) {
+        var hasToken by remember { mutableStateOf(data.hasMcpToken) }
+        var mcpUrl by remember { mutableStateOf(data.mcpUrl.ifEmpty { "${NativeSession.BASE}/mcp" }) }
+        var onceConfig by remember { mutableStateOf<String?>(null) }
+        var busy by remember { mutableStateOf(false) }
+        var banner by remember { mutableStateOf<Pair<AlertKind, Pair<String, String?>>?>(null) }
+        var confirmNew by remember { mutableStateOf(false) }
+        var confirmRevoke by remember { mutableStateOf(false) }
+        val scope = rememberCoroutineScope()
+
+        fun issueToken() {
+            busy = true
+            banner = null
+            scope.launch {
+                val r = withContext(Dispatchers.IO) {
+                    runCatching { NativeSession.post("/api/settings/mcp-token", JSONObject()) }.getOrNull()
+                }
+                busy = false
+                confirmNew = false
+                when {
+                    r == null -> banner = AlertKind.Error to ("ساخته نشد" to "اتصال را بررسی کنید و دوباره بزنید.")
+                    r.status == 401 -> goToLogin()
+                    r.status == 200 && r.json.optBoolean("ok") -> {
+                        hasToken = true
+                        mcpUrl = r.json.optString("mcp_url").ifEmpty { mcpUrl }
+                        onceConfig = r.json.optString("cursor_config").ifEmpty { null }
+                        onData(SettingsModel.withMcp(data, true, mcpUrl))
+                        banner = AlertKind.Success to (
+                            r.json.optString("title").ifEmpty { "توکن MCP ساخته شد" } to
+                                r.json.optString("detail").ifEmpty { null }
+                            )
+                    }
+                    else -> banner = AlertKind.Error to ("ساخته نشد" to null)
+                }
+            }
+        }
+
+        fun revokeToken() {
+            busy = true
+            banner = null
+            scope.launch {
+                val r = withContext(Dispatchers.IO) {
+                    runCatching { NativeSession.delete("/api/settings/mcp-token") }.getOrNull()
+                }
+                busy = false
+                confirmRevoke = false
+                when {
+                    r == null -> banner = AlertKind.Error to ("غیرفعال نشد" to "اتصال را بررسی کنید و دوباره بزنید.")
+                    r.status == 401 -> goToLogin()
+                    r.status == 200 && r.json.optBoolean("ok") -> {
+                        hasToken = false
+                        onceConfig = null
+                        onData(SettingsModel.withMcp(data, false, mcpUrl))
+                        banner = AlertKind.Success to (
+                            r.json.optString("title").ifEmpty { "توکن MCP غیرفعال شد" } to
+                                r.json.optString("detail").ifEmpty { null }
+                            )
+                    }
+                    else -> banner = AlertKind.Error to ("غیرفعال نشد" to null)
+                }
+            }
+        }
+
+        Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
+            TopBar("توکن MCP", onBack)
+            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
+                AppCard {
+                    Text(
+                        "دستیار هوش مصنوعی را فقط‌خواندنی به حسابتان وصل می‌کند.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    Text("آدرس", style = MaterialTheme.typography.bodySmall, color = DaraiitoTheme.extended.textMuted)
+                    Text(
+                        mcpUrl,
+                        style = MaterialTheme.typography.bodyMedium.copy(textDirection = TextDirection.Ltr),
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(MaterialTheme.colorScheme.surfaceContainerHigh, RoundedCornerShape(12.dp))
+                            .padding(12.dp),
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        "درخواست POST با هدر Authorization: Bearer …",
+                        style = MaterialTheme.typography.bodySmall.copy(textDirection = TextDirection.Ltr),
+                        color = DaraiitoTheme.extended.textMuted,
+                    )
+                    Spacer(Modifier.height(14.dp))
+                    banner?.let { (kind, msg) ->
+                        AlertBox(kind, msg.first, msg.second)
+                        Spacer(Modifier.height(12.dp))
+                    }
+                    onceConfig?.let { cfg ->
+                        Text(
+                            "توکن ساخته شد. فقط همین یک بار نمایش داده می‌شود. این تنظیم را در Cursor ← Settings ← MCP بگذارید.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        Spacer(Modifier.height(10.dp))
+                        Text(
+                            cfg,
+                            style = MaterialTheme.typography.bodySmall.copy(textDirection = TextDirection.Ltr),
+                            color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(MaterialTheme.colorScheme.surfaceContainerHigh, RoundedCornerShape(12.dp))
+                                .padding(12.dp),
+                        )
+                        Spacer(Modifier.height(10.dp))
+                        SecondaryButton("کپی تنظیمات", {
+                            val cm = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
+                            cm.setPrimaryClip(ClipData.newPlainText("mcp", cfg))
+                            banner = AlertKind.Success to ("کپی شد" to null)
+                        }, Modifier.fillMaxWidth())
+                        Spacer(Modifier.height(14.dp))
+                    } ?: Text(
+                        if (hasToken) "یک توکن فعال دارید." else "هنوز توکنی نساخته‌اید.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Spacer(Modifier.height(16.dp))
+                    PrimaryButton(
+                        if (hasToken) "ساخت توکن جدید" else "ساخت توکن",
+                        {
+                            if (hasToken) confirmNew = true else issueToken()
+                        },
+                        Modifier.fillMaxWidth(),
+                        busy = busy,
+                    )
+                    if (hasToken) {
+                        Spacer(Modifier.height(10.dp))
+                        SecondaryButton("غیرفعال کردن توکن", { confirmRevoke = true }, Modifier.fillMaxWidth(), enabled = !busy)
+                    }
+                }
+                Spacer(Modifier.height(24.dp))
+            }
+        }
+
+        if (confirmNew) {
+            val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+            ModalBottomSheet(
+                onDismissRequest = { if (!busy) confirmNew = false },
+                sheetState = sheet,
+                scrimColor = SheetScrim,
+                containerColor = MaterialTheme.colorScheme.surface,
+            ) {
+                Column(Modifier.padding(horizontal = 20.dp).navigationBarsPadding().padding(bottom = 16.dp)) {
+                    Text(SettingsModel.MCP_NEW_TITLE, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
+                    Spacer(Modifier.height(10.dp))
+                    Text(SettingsModel.MCP_NEW_BODY, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Spacer(Modifier.height(20.dp))
+                    ButtonPair({ m -> SecondaryButton("انصراف", { confirmNew = false }, m, enabled = !busy) }) { m ->
+                        PrimaryButton(SettingsModel.MCP_NEW_OK, { issueToken() }, m, busy = busy)
+                    }
+                }
+            }
+        }
+        if (confirmRevoke) {
+            val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+            ModalBottomSheet(
+                onDismissRequest = { if (!busy) confirmRevoke = false },
+                sheetState = sheet,
+                scrimColor = SheetScrim,
+                containerColor = MaterialTheme.colorScheme.surface,
+            ) {
+                Column(Modifier.padding(horizontal = 20.dp).navigationBarsPadding().padding(bottom = 16.dp)) {
+                    Text(SettingsModel.MCP_REVOKE_TITLE, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
+                    Spacer(Modifier.height(10.dp))
+                    Text(SettingsModel.MCP_REVOKE_BODY, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Spacer(Modifier.height(20.dp))
+                    ButtonPair({ m -> SecondaryButton("انصراف", { confirmRevoke = false }, m, enabled = !busy) }) { m ->
+                        DangerButton(SettingsModel.MCP_REVOKE_OK, { revokeToken() }, m, busy = busy)
+                    }
+                }
+            }
+        }
     }
 
     // ---------- account and password ----------

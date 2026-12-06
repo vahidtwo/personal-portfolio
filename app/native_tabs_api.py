@@ -7,6 +7,8 @@ GET /api/salary, fetched on tap.
 """
 from __future__ import annotations
 
+import json
+import secrets
 from decimal import Decimal
 
 import jdatetime
@@ -17,11 +19,14 @@ from sqlalchemy.orm import Session
 from app import debt_schedule as ds
 from app.assets_page import assets_context
 from app.category_style import group_badge
+from app.config import PUBLIC_BASE_URL
 from app.daily_spend import _color_for, categories_for_user, ensure_spend_categories, picker_categories
 from app.db import get_db
 from app.debts import debt_rows, expense_rows, expense_unpaid_total
+from app.firebase_android import android_push_config
 from app.firebase_push import device_counts, firebase_admin_ready
 from app.formatting import format_toman, format_when, tehran_today
+from app.mcp_http import hash_mcp_token
 from app.models import Debt, MonthlyExpense
 from app.number_input import to_latin_digits
 from app.security import get_authenticated_user, is_admin, require_csrf
@@ -740,6 +745,25 @@ async def api_expenses_unpaid(expense_id: int, request: Request, db: Session = D
     return _json({"ok": True, "id": item.id, "title": "پرداخت این ماه برداشته شد"})
 
 
+def _mcp_url(request: Request) -> str:
+    return (PUBLIC_BASE_URL or str(request.base_url).rstrip("/")) + "/mcp"
+
+
+def _mcp_cursor_config(mcp_url: str, token: str) -> str:
+    return json.dumps(
+        {
+            "mcpServers": {
+                "daraiito": {
+                    "url": mcp_url,
+                    "headers": {"Authorization": f"Bearer {token}"},
+                }
+            }
+        },
+        indent=2,
+        ensure_ascii=False,
+    )
+
+
 @router.get("/settings")
 async def api_settings(request: Request, db: Session = Depends(get_db)):
     """Account fields and switches. Nothing about the salary, not even whether one is saved."""
@@ -749,10 +773,54 @@ async def api_settings(request: Request, db: Session = Depends(get_db)):
     return _json({
         "account": {"full_name": user.full_name or "", "username": user.username, "mobile": user.mobile or ""},
         "has_mcp_token": bool(user.mcp_token_hash),
+        "mcp_url": _mcp_url(request),
         "is_admin": is_admin(user),
         "car_connected": bool(user.sanjeh_token),
         "car_fetched_label": format_when(user.car_fetched_at) if user.sanjeh_token else None,
-        "push": {"server": firebase_admin_ready(), "devices": device_counts(db, user.id)},
+        "push": {
+            "server": firebase_admin_ready(),
+            "android": android_push_config() is not None,
+            "notifications_enabled": bool(user.push_notifications_enabled),
+            "devices": device_counts(db, user.id),
+        },
+    })
+
+
+@router.post("/settings/mcp-token")
+async def api_issue_mcp_token(request: Request, db: Session = Depends(get_db)):
+    """Create or rotate the MCP bearer token. The raw token is returned once in this response."""
+    require_csrf(request, request.headers.get("x-csrf-token"))
+    user = get_authenticated_user(request, db)
+    if user is None:
+        return _login_required()
+    raw = secrets.token_urlsafe(32)
+    user.mcp_token_hash = hash_mcp_token(raw)
+    db.commit()
+    mcp_url = _mcp_url(request)
+    return _json({
+        "ok": True,
+        "has_mcp_token": True,
+        "token": raw,
+        "mcp_url": mcp_url,
+        "cursor_config": _mcp_cursor_config(mcp_url, raw),
+        "title": "توکن MCP ساخته شد",
+        "detail": "فقط همین یک بار نمایش داده می‌شود. همین حالا کپی کنید.",
+    })
+
+
+@router.delete("/settings/mcp-token")
+async def api_revoke_mcp_token(request: Request, db: Session = Depends(get_db)):
+    require_csrf(request, request.headers.get("x-csrf-token"))
+    user = get_authenticated_user(request, db)
+    if user is None:
+        return _login_required()
+    user.mcp_token_hash = None
+    db.commit()
+    return _json({
+        "ok": True,
+        "has_mcp_token": False,
+        "title": "توکن MCP غیرفعال شد",
+        "detail": "دستیارهایی که با این توکن وصل‌اند دیگر به حسابتان دسترسی ندارند.",
     })
 
 

@@ -41,6 +41,8 @@ android {
         buildConfigField("boolean", "NATIVE_ASSETS", "true")
         // Native بدهی‌ها tab (Compose). false sends the debts tab back to the web page.
         buildConfigField("boolean", "NATIVE_DEBTS", "true")
+        // Native اعلان‌ها + توکن MCP inside Settings (stop openWeb for those rows).
+        buildConfigField("boolean", "NATIVE_NOTIFS_MCP", "true")
     }
 
     buildFeatures {

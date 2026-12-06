@@ -24,8 +24,8 @@ android {
         minSdk = 26
         targetSdk = 34
         // QA-only overrides (e.g. the throwaway v7 test APK): -PversionCodeOverride=7 -PversionNameOverride=7.0-test
-        versionCode = (project.findProperty("versionCodeOverride") as String?)?.toInt() ?: 27
-        versionName = (project.findProperty("versionNameOverride") as String?) ?: "12.5.0"
+        versionCode = (project.findProperty("versionCodeOverride") as String?)?.toInt() ?: 28
+        versionName = (project.findProperty("versionNameOverride") as String?) ?: "12.6.0"
         // Release: the update check uses the saved server address, https only.
         buildConfigField("String", "UPDATE_BASE_URL", "\"\"")
         buildConfigField("String", "UPDATE_HTTP_HOST", "\"\"")

@@ -49,6 +49,20 @@ class MainActivity : AppCompatActivity() {
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         startup.created(SystemClock.uptimeMillis())
+        // A6: when the shell is gone, refuse non-admin / non-forced launches before inflating WebView.
+        if (BuildConfig.WEBVIEW_ADMIN_ONLY && savedInstanceState == null) {
+            val path = intent?.getStringExtra(EXTRA_PATH)
+            val force = intent?.getBooleanExtra(EXTRA_FORCE_WEB, false) == true
+            if (!WebShell.shouldLoadInWebView(path, force, adminOnly = true)) {
+                installSplashScreen().setKeepOnScreenCondition { false }
+                super.onCreate(savedInstanceState)
+                if (path != null) WebShell.openPath(this, path) else {
+                    startActivity(Intent(this, HomeActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_NEW_TASK))
+                }
+                finish()
+                return
+            }
+        }
         // A tab opened from the native home shows the skeleton cover at once instead of holding the window
         // blank behind the splash condition; the cover still hides at the first paint.
         val tabLaunch = intent?.getStringExtra(EXTRA_PATH) != null
@@ -528,19 +542,32 @@ class MainActivity : AppCompatActivity() {
     }
 
     /**
-     * Phase 4: home and login are native. A WebView tab that navigates to the plain home (/dashboard) or to the
-     * sign-in page (after a web logout or an expired session) closes and hands back to [HomeActivity].
+     * Phase 4 + A6: home/login stay native. With [BuildConfig.WEBVIEW_ADMIN_ONLY], leaving `/admin`
+     * (or a force-web page) for any migrated path also closes WebView and opens the native screen.
      */
     private fun handOffToNative(uri: Uri): Boolean {
         if (uri.host != Uri.parse(NativeSession.BASE).host) return false
         val path = uri.path.orEmpty().trimEnd('/')
         val toAuth = path == "/auth" || path == "/login"
         val toHome = path == "/dashboard" && uri.getQueryParameter("tab") == null
-        if (!toAuth && !toHome) return false
-        if (isFinishing) return true
-        if (toAuth) {
-            startActivity(Intent(this, HomeActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_NEW_TASK))
+        if (toAuth || toHome) {
+            if (isFinishing) return true
+            if (toAuth) {
+                startActivity(Intent(this, HomeActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_NEW_TASK))
+            }
+            finish()
+            return true
         }
+        if (!BuildConfig.WEBVIEW_ADMIN_ONLY) return false
+        // Explicit force-web (car, legacy tab) stays in WebView until auth/home above.
+        if (intent?.getBooleanExtra(EXTRA_FORCE_WEB, false) == true) return false
+        // Keep /admin itself; leaving it for a migrated path opens native.
+        if (WebShell.isAdminPath(path)) return false
+        val q = uri.encodedQuery?.let { "?$it" }.orEmpty()
+        val frag = uri.encodedFragment?.let { "#$it" }.orEmpty()
+        val full = "$path$q$frag".ifEmpty { path }
+        if (isFinishing) return true
+        WebShell.openPath(this, full)
         finish()
         return true
     }
@@ -606,6 +633,14 @@ class MainActivity : AppCompatActivity() {
         private const val STATE_FAILED_URL = "last_failed_url"
         const val ACTION_OPEN_SETUP = "app.myinventory.OPEN_SETUP"
         const val EXTRA_PATH = "app.myinventory.PATH"
+        /** Explicit WebView fallback (car management, legacy tab when a NATIVE_* flag is off). */
+        const val EXTRA_FORCE_WEB = "app.myinventory.FORCE_WEB"
+
+        /** Open MainActivity for [path]. [forceWeb] keeps the load when [BuildConfig.WEBVIEW_ADMIN_ONLY]. */
+        fun webIntent(context: android.content.Context, path: String, forceWeb: Boolean = true): Intent =
+            Intent(context, MainActivity::class.java)
+                .putExtra(EXTRA_PATH, path)
+                .putExtra(EXTRA_FORCE_WEB, forceWeb)
 
         /** «تلاش دوباره» reloads the failed page only when it is on the app's own origin; else the home. */
         fun retryTarget(failed: String?, base: String): String {

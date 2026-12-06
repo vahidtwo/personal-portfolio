@@ -53,7 +53,7 @@ def test_release_json_v11_notes_unapproved_and_same_cert():
     assert rel["versionCode"] >= 11
     assert rel["cert_sha256"] == "e775e8db9a2d1ff1e15d5572c2f5bf043c68c23b4a0721f1796278fa413a63ec"
     assert len(rel["notes"]) == 4
-    assert any("فروشگاه" in n for n in rel["notes"])
+    assert any("ادمین" in n for n in rel["notes"])
 
 
 def test_native_splash_released_when_webview_starts_loading():

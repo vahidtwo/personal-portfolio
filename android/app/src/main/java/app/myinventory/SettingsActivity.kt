@@ -254,7 +254,7 @@ class SettingsActivity : AppCompatActivity() {
                                 }
                             },
                         )
-                        if (d.isAdmin) appRows += { SettingsListItem(AppIcons.Shield, "مدیریت", "در صفحهٔ وب باز می‌شود") { openWeb("/admin") } }
+                        if (d.isAdmin) appRows += { SettingsListItem(AppIcons.Shield, "مدیریت", "تنها صفحهٔ وب باقی‌مانده") { openAdminWeb() } }
                         ListCard(appRows)
                         Spacer(Modifier.height(16.dp))
                         ListCard(listOf({
@@ -957,7 +957,12 @@ class SettingsActivity : AppCompatActivity() {
     }
 
     private fun openWeb(path: String) {
-        startActivity(Intent(this, MainActivity::class.java).putExtra(MainActivity.EXTRA_PATH, path))
+        startActivity(MainActivity.webIntent(this, path, forceWeb = true))
+    }
+
+    /** A6: admin stays the only default WebView entry (path allowlisted; no force flag required). */
+    private fun openAdminWeb() {
+        startActivity(MainActivity.webIntent(this, "/admin", forceWeb = false))
     }
 
     companion object {

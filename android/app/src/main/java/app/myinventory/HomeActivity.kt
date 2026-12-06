@@ -488,9 +488,12 @@ class HomeActivity : AppCompatActivity() {
             main.postDelayed({ if (screen == Screen.HOME && lastHome == null) renderSkeleton() }, 1000)
         }
         fetchHome()
-        // Creating a WebView blocks the main thread for a few hundred ms: wait until the home
-        // frame is up so the prewarm never delays it.
-        main.postDelayed({ if (screen == Screen.HOME && !isFinishing) WebPrewarm.start(this) }, PREWARM_DELAY_MS)
+        // A6: no general WebView shell — skip prewarm (admin/force-web is rare).
+        if (!BuildConfig.WEBVIEW_ADMIN_ONLY) {
+            // Creating a WebView blocks the main thread for a few hundred ms: wait until the home
+            // frame is up so the prewarm never delays it.
+            main.postDelayed({ if (screen == Screen.HOME && !isFinishing) WebPrewarm.start(this) }, PREWARM_DELAY_MS)
+        }
     }
 
     private fun fetchHome() {
@@ -840,24 +843,12 @@ class HomeActivity : AppCompatActivity() {
                 startActivity(Intent(this, AssetsActivity::class.java))
             item.key == "debts" && BuildConfig.NATIVE_DEBTS ->
                 startActivity(Intent(this, DebtsActivity::class.java))
-            else -> openWeb(item.href)
+            else -> startActivity(MainActivity.webIntent(this, item.href, forceWeb = true))
         }
     }
 
     private fun openPath(path: String) {
-        when {
-            BuildConfig.NATIVE_SPENDS && app.myinventory.spends.SpendsModel.isDailyPath(path) ->
-                startActivity(
-                    Intent(this, SpendsActivity::class.java)
-                        .putExtra(SpendsActivity.EXTRA_OPEN_ADD, app.myinventory.spends.SpendsModel.wantsAddForm(path)),
-                )
-            BuildConfig.NATIVE_ASSETS && app.myinventory.assets.AssetsModel.isAssetsPath(path) ->
-                startActivity(Intent(this, AssetsActivity::class.java))
-            BuildConfig.NATIVE_DEBTS && app.myinventory.debts.DebtsModel.isDebtsPath(path) ->
-                startActivity(Intent(this, DebtsActivity::class.java))
-            else ->
-                startActivity(Intent(this, MainActivity::class.java).putExtra(MainActivity.EXTRA_PATH, path))
-        }
+        WebShell.openPath(this, path)
     }
 
     private fun openWeb(path: String) = openPath(path)

@@ -80,7 +80,7 @@ object SettingsModel {
     /** A revealed salary of zero means none is saved yet. */
     fun salaryIsNone(number: String): Boolean = number.none { it.isDigit() && it != '0' && it != '۰' }
 
-    /** «12.4.0» → «۱۲٫۴٫۰». */
+    /** «12.5.0» → «۱۲٫۵٫۰». */
     fun versionLabel(name: String, faDigits: (String) -> String): String = faDigits(name).replace('.', '٫')
 
     /** A username change needs the current password (same rule as the web form). */

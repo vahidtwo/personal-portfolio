@@ -185,7 +185,10 @@ def test_settings_json(client):
     data = client.get("/api/settings").json()
     assert data["account"]["username"] == "alice"
     assert "has_salary" not in data and data["car_connected"] is False
-    assert set(data["push"]) == {"server", "devices"}
+    assert set(data["push"]) == {"server", "android", "notifications_enabled", "devices"}
+    assert data["push"]["notifications_enabled"] is True
+    assert data["has_mcp_token"] is False
+    assert data["mcp_url"].endswith("/mcp")
 
 
 def test_tab_endpoints_do_not_write(client, no_network, clock):

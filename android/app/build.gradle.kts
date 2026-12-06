@@ -24,8 +24,8 @@ android {
         minSdk = 26
         targetSdk = 34
         // QA-only overrides (e.g. the throwaway v7 test APK): -PversionCodeOverride=7 -PversionNameOverride=7.0-test
-        versionCode = (project.findProperty("versionCodeOverride") as String?)?.toInt() ?: 26
-        versionName = (project.findProperty("versionNameOverride") as String?) ?: "12.4.0"
+        versionCode = (project.findProperty("versionCodeOverride") as String?)?.toInt() ?: 27
+        versionName = (project.findProperty("versionNameOverride") as String?) ?: "12.5.0"
         // Release: the update check uses the saved server address, https only.
         buildConfigField("String", "UPDATE_BASE_URL", "\"\"")
         buildConfigField("String", "UPDATE_HTTP_HOST", "\"\"")
@@ -41,6 +41,8 @@ android {
         buildConfigField("boolean", "NATIVE_ASSETS", "true")
         // Native بدهی‌ها tab (Compose). false sends the debts tab back to the web page.
         buildConfigField("boolean", "NATIVE_DEBTS", "true")
+        // Native اعلان‌ها + توکن MCP inside Settings (stop openWeb for those rows).
+        buildConfigField("boolean", "NATIVE_NOTIFS_MCP", "true")
     }
 
     buildFeatures {

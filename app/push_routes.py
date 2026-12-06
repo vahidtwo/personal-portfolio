@@ -111,7 +111,8 @@ async def push_prefs(request: Request, db: Session = Depends(get_db)):
     if payload is None:
         return _json({"ok": False, "error": "invalid"}, 400)
     try:
-        require_csrf(request, str(payload.get("csrf") or ""))
+        # Web posts csrf in the JSON body; native Settings uses X-CSRF-Token like other /api writes.
+        require_csrf(request, str(payload.get("csrf") or request.headers.get("x-csrf-token") or ""))
     except Exception:
         return _json({"ok": False, "error": "csrf"}, 400)
     if "enabled" not in payload:
@@ -163,7 +164,7 @@ async def push_test(request: Request, db: Session = Depends(get_db)):
     if payload is None:
         return _json({"ok": False, "error": "invalid"}, 400)
     try:
-        require_csrf(request, str(payload.get("csrf") or ""))
+        require_csrf(request, str(payload.get("csrf") or request.headers.get("x-csrf-token") or ""))
     except Exception:
         return _json({"ok": False, "error": "csrf"}, 400)
     key = f"push-test:{user.id}"

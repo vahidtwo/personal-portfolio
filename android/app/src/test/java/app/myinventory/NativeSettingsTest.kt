@@ -38,6 +38,29 @@ class NativeSettingsTest {
         assertNull(SettingsModel.parse(JSONObject("{}")))
     }
 
+    @Test fun parsesPushAndMcpFromSettings() {
+        val d = SettingsModel.parse(JSONObject(
+            """{"account":{"full_name":"سارا","username":"sara","mobile":""},"is_admin":false,
+              "has_mcp_token":true,"mcp_url":"https://daraiito.ir/mcp",
+              "push":{"server":true,"android":true,"notifications_enabled":false,"devices":{"web":1,"android":2}}}""",
+        ))!!
+        assertTrue(d.hasMcpToken)
+        assertEquals("https://daraiito.ir/mcp", d.mcpUrl)
+        assertFalse(d.notificationsEnabled)
+        assertTrue(d.pushServer && d.pushAndroid)
+        assertEquals(1, d.devicesWeb)
+        assertEquals(2, d.devicesAndroid)
+        assertEquals("خاموش", SettingsModel.notifsTrailing(false))
+        assertEquals("روشن", SettingsModel.notifsTrailing(true))
+        assertEquals("فعال", SettingsModel.mcpTrailing(true))
+        assertEquals("ساخته نشده", SettingsModel.mcpTrailing(false))
+        assertEquals("۳ دستگاه ثبت شده", SettingsModel.deviceCountLabel(1, 2, ::faDigits))
+        assertEquals("هنوز دستگاهی ثبت نشده", SettingsModel.deviceCountLabel(0, 0, ::faDigits))
+        assertEquals("اعلان‌های این گوشی فعال شد.", SettingsModel.pushRegisterHint("ok"))
+        assertTrue(SettingsModel.MCP_NEW_TITLE.contains("MCP"))
+        assertTrue(SettingsModel.MCP_REVOKE_OK.contains("غیرفعال"))
+    }
+
     @Test fun writeResultReadsServerErrors() {
         val bad = SettingsModel.writeResult(422, JSONObject("""{"ok":false,"errors":{"username":"این نام کاربری قبلاً ثبت شده"}}"""))
         assertFalse(bad.ok)
@@ -65,7 +88,7 @@ class NativeSettingsTest {
     }
 
     @Test fun versionUsesPersianDigitsAndSeparator() {
-        assertEquals("۱۲٫۴٫۰", SettingsModel.versionLabel("12.4.0", ::faDigits))
+        assertEquals("۱۲٫۵٫۰", SettingsModel.versionLabel("12.5.0", ::faDigits))
     }
 
     @Test fun smallRules() {

@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>B4 bottom-nav shots</title>
+  <link rel="stylesheet" href="../../app/static/style.css">
+  <style>
+    body { min-height: 100vh; margin: 0; }
+    .mock-main { padding: 16px; padding-bottom: 120px; }
+    .mock-card { border: 1px solid var(--border); border-radius: 16px; padding: 16px; background: var(--surface); }
+    .mock-card h1 { margin: 0 0 8px; font-size: 20px; }
+    .mock-card p { margin: 0; color: var(--text-muted); line-height: 1.7; font-size: 14px; }
+  </style>
+  <script>
+    /* Sync before first paint so headless screenshots see the right DOM (:has needs absent nodes). */
+    (function () {
+      var q = new URLSearchParams(location.search);
+      window.__B4 = { t: q.get("t") || "dark", s: q.get("s") || "logout" };
+      document.documentElement.dataset.theme = window.__B4.t;
+    })();
+  </script>
+</head>
+<body class="app-body has-main-nav">
+  <header class="top"><div class="top-inner"><a class="brand" href="#"><span class="brand-name">دارایی‌تو</span></a></div></header>
+  <main class="mock-main" id="main"></main>
+  <div id="overlay"></div>
+  <nav class="main-nav" id="main-nav" aria-label="بخش‌های اصلی">
+    <a class="main-nav-item" href="#"><span class="main-nav-pill"></span><span class="main-nav-label">خانه</span></a>
+    <a class="main-nav-item is-active" href="#"><span class="main-nav-pill"></span><span class="main-nav-label">دارایی‌ها</span></a>
+    <a class="main-nav-item" href="#"><span class="main-nav-pill"></span><span class="main-nav-label">خرج‌ها</span></a>
+    <a class="main-nav-item" href="#"><span class="main-nav-pill"></span><span class="main-nav-label">بدهی‌ها</span></a>
+    <a class="main-nav-item" href="#"><span class="main-nav-pill"></span><span class="main-nav-label">تنظیمات</span></a>
+  </nav>
+  <script>
+    (function () {
+      var s = window.__B4.s;
+      var main = document.getElementById("main");
+      var overlay = document.getElementById("overlay");
+      var cards = {
+        logout: ["تنظیمات", "دیالوگ خروج باید بالای ناحیهٔ تب‌بار بنشیند؛ تب‌بار در این حالت مخفی است."],
+        save: ["دارایی‌ها", "نوار ذخیره بالای تب‌بار ثابت می‌ماند و روی آن نمی‌افتد."],
+        loan: ["بدهی‌ها", "شیت افزودن وام؛ دکمهٔ ذخیره در پایین شیت، بدون پوشش تب‌بار."]
+      };
+      var c = cards[s] || cards.logout;
+      main.innerHTML = '<div class="mock-card"><h1>' + c[0] + '</h1><p>' + c[1] + '</p></div>';
+      if (s === "logout") {
+        overlay.innerHTML =
+          '<div class="v2-dlg-back"></div>' +
+          '<div class="v2-dlg" role="alertdialog" aria-modal="true">' +
+          '<h2>از حساب خارج شوید؟</h2>' +
+          '<p>داده‌هایتان سر جایش می‌ماند؛ برای برگشتن دوباره وارد شوید.</p>' +
+          '<div class="v2-actions">' +
+          '<button type="button" class="btn v2-ghost">انصراف</button>' +
+          '<button type="button" class="btn btn-danger">خروج</button>' +
+          '</div></div>';
+      } else if (s === "save") {
+        overlay.innerHTML =
+          '<div class="assets-save-bar">' +
+          '<span class="assets-dirty"><span class="assets-dirty-dot"></span><span>۲ تغییر ذخیره نشده</span></span>' +
+          '<button type="button" class="btn btn-ghost">انصراف</button>' +
+          '<button type="button" class="btn btn-primary">ذخیرهٔ تغییرات</button>' +
+          '</div>';
+      } else if (s === "loan") {
+        overlay.innerHTML =
+          '<div class="dv-scrim" data-dv-scrim></div>' +
+          '<section class="dv-sheet" role="dialog" aria-modal="true" data-dv-sheet="debt">' +
+          '<div class="dv-shead"><h2>افزودن وام یا قسط</h2><button type="button" class="dv-x" aria-label="بستن">✕</button></div>' +
+          '<form class="grid-form" onsubmit="return false">' +
+          '<label class="span-2"><span class="label-text">عنوان</span><input value="وام مسکن"></label>' +
+          '<label class="span-2"><span class="label-text">مبلغ هر قسط (تومان)</span><input value="۱۲٬۰۰۰٬۰۰۰" dir="ltr"></label>' +
+          '<div class="form-actions span-2">' +
+          '<button type="button" class="btn btn-ghost">انصراف</button>' +
+          '<button type="submit" class="btn btn-primary">افزودن قسط</button>' +
+          '</div></form></section>';
+      }
+    })();
+  </script>
+</body>
+</html>

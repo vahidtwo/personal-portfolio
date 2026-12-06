@@ -13,7 +13,7 @@ class StoreFlavorTest {
 
     @Test fun sameAppIdentityAsDirect() {
         assertEquals("app.myinventory", BuildConfig.APPLICATION_ID)
-        assertEquals(25, BuildConfig.VERSION_CODE)
-        assertEquals("12.3.0", BuildConfig.VERSION_NAME)
+        assertEquals(26, BuildConfig.VERSION_CODE)
+        assertEquals("12.4.0", BuildConfig.VERSION_NAME)
     }
 }

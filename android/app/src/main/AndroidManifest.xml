@@ -52,6 +52,11 @@
             android:exported="false"
             android:windowSoftInputMode="adjustResize"
             android:label="دارایی‌ها" />
+        <activity
+            android:name=".DebtsActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize"
+            android:label="بدهی‌ها" />
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.updates"

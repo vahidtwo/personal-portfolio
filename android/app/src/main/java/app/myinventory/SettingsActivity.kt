@@ -543,6 +543,10 @@ class SettingsActivity : AppCompatActivity() {
                 startActivity(Intent(this, AssetsActivity::class.java))
                 finish()
             } else WebNav.ITEMS.firstOrNull { it.key == key }?.let { openWeb(it.href); finish() }
+            "debts" -> if (BuildConfig.NATIVE_DEBTS) {
+                startActivity(Intent(this, DebtsActivity::class.java))
+                finish()
+            } else WebNav.ITEMS.firstOrNull { it.key == key }?.let { openWeb(it.href); finish() }
             else -> WebNav.ITEMS.firstOrNull { it.key == key }?.let { openWeb(it.href); finish() }
         }
     }

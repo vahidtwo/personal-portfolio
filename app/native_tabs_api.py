@@ -403,7 +403,8 @@ def _expense_json(row: dict) -> dict:
 
 @router.get("/debts")
 async def api_debts(request: Request, db: Session = Depends(get_db)):
-    """Summary «این ماه» and the loans. The salary «مانده» tile is not here: it comes from /api/salary."""
+    """Merged بدهی‌ها tab for native: summary, loans, monthly expenses. Salary «مانده» stays on GET /api/salary."""
+    from app.debts import REMINDER_OPTIONS
     from app.formatting import tehran_today
 
     user = get_authenticated_user(request, db)
@@ -413,8 +414,10 @@ async def api_debts(request: Request, db: Session = Depends(get_db)):
     debts = db.query(Debt).filter(Debt.user_id == user.id, Debt.deleted_at.is_(None)).all()
     items = db.query(MonthlyExpense).filter(MonthlyExpense.user_id == user.id).all()
     rows, total, _ = debt_rows(debts, today)
+    exp_rows = expense_rows(items, today)
     installment, installment_overdue = ds.month_due(debts, today)
     expense_total = sum((Decimal(i.amount_toman) for i in items), Decimal("0"))
+    unpaid = expense_unpaid_total(items, today)
     return _json({
         "summary": {
             "installments_label": format_toman(installment),
@@ -423,10 +426,16 @@ async def api_debts(request: Request, db: Session = Depends(get_db)):
             "expenses_label": format_toman(expense_total),
             "total_label": format_toman(total),
         },
+        "unpaid_this_month_label": format_toman(unpaid),
+        "all_expenses_paid": bool(exp_rows) and all(r["paid_this_month"] for r in exp_rows),
         "next": _next_strip(ds.soonest(debts, today)),
         "active_count": sum(1 for r in rows if r["active"]),
         "debts": [_debt_json(r) for r in rows],
+        "expenses": [_expense_json(r) for r in exp_rows],
         "empty": not rows and not items,
+        "empty_debts": not rows,
+        "empty_expenses": not items,
+        "reminder_options": [[value, label] for value, label in REMINDER_OPTIONS],
     })
 
 
@@ -446,6 +455,289 @@ async def api_expenses(request: Request, db: Session = Depends(get_db)):
         "all_paid": bool(rows) and all(r["paid_this_month"] for r in rows),
         "expenses": [_expense_json(r) for r in rows],
     })
+
+
+def _owned_debt_api(db: Session, user, debt_id: int) -> Debt | None:
+    debt = db.get(Debt, debt_id)
+    return debt if debt is not None and debt.user_id == user.id and debt.deleted_at is None else None
+
+
+def _owned_expense_api(db: Session, user, expense_id: int) -> MonthlyExpense | None:
+    item = db.get(MonthlyExpense, expense_id)
+    return item if item is not None and item.user_id == user.id else None
+
+
+async def _api_debt_write(request: Request, db: Session, debt_id: int | None) -> JSONResponse:
+    """JSON create/edit for native بدهی‌ها; same validation as POST /profile/debts."""
+    from app.debt_validation import reminder_error, summary_fa, validate_debt
+    from app.debts import _debt_form
+
+    require_csrf(request, request.headers.get("x-csrf-token"))
+    user = get_authenticated_user(request, db)
+    if user is None:
+        return _login_required()
+    data = await _json_body(request)
+    title = _text(data, "title")
+    monthly = _text(data, "monthly_toman")
+    months = _text(data, "months_left")
+    due_year = _text(data, "due_year")
+    due_month = _text(data, "due_month")
+    due_day = _text(data, "due_day")
+    reminder_raw = data.get("reminder_days_before")
+    reminder_sent = "reminder_days_before" in data
+    form = _debt_form(
+        title, monthly, months, due_year, due_month, due_day,
+        "" if reminder_raw is None else _text(data, "reminder_days_before"),
+    )
+    existing = None
+    debt = None
+    if debt_id is not None:
+        debt = _owned_debt_api(db, user, debt_id)
+        if debt is None:
+            return _json({"ok": False, "error": "بدهی پیدا نشد.", "fields": {}}, status_code=404)
+        existing = Decimal(debt.monthly_toman)
+    errors, v = validate_debt(monthly, months, due_year, due_month, due_day, existing)
+    reminder = None
+    if reminder_sent:
+        rem_err, reminder = reminder_error("" if reminder_raw is None else _text(data, "reminder_days_before"))
+        if rem_err:
+            errors = {**errors, "reminder_days_before": rem_err}
+    if errors:
+        return _json(
+            {"ok": False, "error": summary_fa(len(errors)), "fields": errors},
+            status_code=422,
+        )
+    if debt is None:
+        debt = Debt(
+            user_id=user.id, title=form["title"], monthly_toman=v["monthly"], months_left=v["months"],
+            due_year=v["year"], due_month=v["month"], due_day=v["day"],
+            reminder_days_before=reminder if reminder_sent else None,
+        )
+        db.add(debt)
+        title_msg = "قسط اضافه شد"
+    else:
+        debt.title = form["title"]
+        debt.monthly_toman = v["monthly"]
+        debt.months_left = v["months"]
+        debt.due_year, debt.due_month, debt.due_day = v["year"], v["month"], v["day"]
+        if reminder_sent:
+            debt.reminder_days_before = reminder
+        title_msg = "تغییرات ذخیره شد"
+    db.commit()
+    return _json({"ok": True, "id": debt.id, "title": title_msg})
+
+
+@router.post("/debts")
+async def api_debts_create(request: Request, db: Session = Depends(get_db)):
+    return await _api_debt_write(request, db, None)
+
+
+@router.post("/debts/{debt_id}")
+async def api_debts_update(debt_id: int, request: Request, db: Session = Depends(get_db)):
+    return await _api_debt_write(request, db, debt_id)
+
+
+@router.post("/debts/{debt_id}/delete")
+async def api_debts_delete(debt_id: int, request: Request, db: Session = Depends(get_db)):
+    from app.models import DueReminder, utcnow
+
+    require_csrf(request, request.headers.get("x-csrf-token"))
+    user = get_authenticated_user(request, db)
+    if user is None:
+        return _login_required()
+    debt = _owned_debt_api(db, user, debt_id)
+    if debt is None:
+        return _json({"ok": False, "error": "بدهی پیدا نشد.", "fields": {}}, status_code=404)
+    db.query(DueReminder).filter(DueReminder.debt_id == debt.id).delete(synchronize_session=False)
+    debt.deleted_at = utcnow()
+    db.commit()
+    return _json({"ok": True, "id": debt.id, "title": "قسط حذف شد"})
+
+
+@router.post("/debts/{debt_id}/paid")
+async def api_debts_paid(debt_id: int, request: Request, db: Session = Depends(get_db)):
+    """JSON «پرداخت شد، یک قسط کم کن»; body.expect must match months_left the user saw."""
+    from app.debts import _state
+    from app.models import DebtPayment
+
+    require_csrf(request, request.headers.get("x-csrf-token"))
+    user = get_authenticated_user(request, db)
+    if user is None:
+        return _login_required()
+    debt = _owned_debt_api(db, user, debt_id)
+    if debt is None:
+        return _json({"ok": False, "error": "بدهی پیدا نشد.", "fields": {}}, status_code=404)
+    data = await _json_body(request)
+    expect = _text(data, "expect").strip()
+    months = int(debt.months_left or 0)
+    if not expect.isdigit() or int(expect) != months or months <= 0:
+        return _json({"ok": False, "error": "این پرداخت قبلاً ثبت شده بود؛ چیزی تغییر نکرد.", "fields": {}}, status_code=409)
+    today = tehran_today()
+    paid_date = today.togregorian()
+    nxt = ds.next_due(debt, today)
+    previous_paid_date = debt.last_paid_on
+    payment = DebtPayment(
+        debt_id=debt.id, user_id=user.id, paid_on=paid_date, amount_toman=Decimal(debt.monthly_toman),
+        kind="full", period_jy=nxt.year, period_jm=nxt.month, before_months_left=months,
+        before_due_year=int(debt.due_year), before_due_month=int(debt.due_month),
+        before_due_day=int(debt.due_day), before_last_paid_on=previous_paid_date,
+    )
+    y, m = ds.after_payment(debt, today)
+    debt.months_left = months - 1
+    debt.due_year, debt.due_month = y, m
+    debt.last_paid_on = paid_date
+    db.add(payment)
+    db.commit()
+    return _json({"ok": True, "id": debt.id, "payment_id": payment.id, "title": "یک قسط کم شد", "after": _state(debt)})
+
+
+@router.post("/debts/{debt_id}/unpaid")
+async def api_debts_unpaid(debt_id: int, request: Request, db: Session = Depends(get_db)):
+    """Undo newest payment this Jalali month (same rules as profile unpaid)."""
+    from app.debts import _payment_matches_debt_after, _same_jalali_month
+    from app.models import DebtPayment
+
+    require_csrf(request, request.headers.get("x-csrf-token"))
+    user = get_authenticated_user(request, db)
+    if user is None:
+        return _login_required()
+    debt = _owned_debt_api(db, user, debt_id)
+    if debt is None:
+        return _json({"ok": False, "error": "بدهی پیدا نشد.", "fields": {}}, status_code=404)
+    data = await _json_body(request)
+    payment_id = _text(data, "payment_id").strip()
+    newest = (
+        db.query(DebtPayment)
+        .filter(DebtPayment.debt_id == debt.id, DebtPayment.user_id == user.id)
+        .order_by(DebtPayment.id.desc())
+        .first()
+    )
+    if payment_id:
+        if not payment_id.isdigit() or newest is None or int(payment_id) != newest.id:
+            return _json({"ok": False, "error": "فقط آخرین پرداخت این ماه قابل برگرداندن است.", "fields": {}}, status_code=409)
+    if newest is None:
+        return _json({"ok": False, "error": "چیزی برای برگرداندن نیست.", "fields": {}}, status_code=409)
+    today = tehran_today()
+    if not _same_jalali_month(newest.paid_on, today):
+        return _json({"ok": False, "error": "برگرداندن فقط برای پرداخت‌های همین ماه ممکن است.", "fields": {}}, status_code=409)
+    if not _payment_matches_debt_after(debt, newest):
+        return _json({"ok": False, "error": "چیزی برای برگرداندن نیست.", "fields": {}}, status_code=409)
+    debt.months_left = int(newest.before_months_left)
+    debt.due_year = int(newest.before_due_year)
+    debt.due_month = int(newest.before_due_month)
+    debt.due_day = int(newest.before_due_day)
+    before_last_paid = newest.before_last_paid_on
+    db.delete(newest)
+    db.flush()
+    remaining_latest = (
+        db.query(DebtPayment)
+        .filter(DebtPayment.debt_id == debt.id, DebtPayment.user_id == user.id)
+        .order_by(DebtPayment.id.desc())
+        .first()
+    )
+    debt.last_paid_on = remaining_latest.paid_on if remaining_latest is not None else before_last_paid
+    db.commit()
+    title = (debt.title or "").strip() or "قسط"
+    return _json({"ok": True, "id": debt.id, "title": f"پرداخت «{title}» برگردانده شد."})
+
+
+async def _api_expense_write(request: Request, db: Session, expense_id: int | None) -> JSONResponse:
+    from app.debt_validation import summary_fa, validate_expense
+    from app.expenses import _expense_form
+
+    require_csrf(request, request.headers.get("x-csrf-token"))
+    user = get_authenticated_user(request, db)
+    if user is None:
+        return _login_required()
+    data = await _json_body(request)
+    title = _text(data, "title")
+    amount = _text(data, "amount_toman")
+    due_day = _text(data, "due_day")
+    form = _expense_form(title, amount, due_day)
+    existing = None
+    item = None
+    if expense_id is not None:
+        item = _owned_expense_api(db, user, expense_id)
+        if item is None:
+            return _json({"ok": False, "error": "هزینهٔ ماهانه پیدا نشد.", "fields": {}}, status_code=404)
+        existing = Decimal(item.amount_toman)
+    errors, v = validate_expense(amount, due_day, existing)
+    if errors:
+        return _json({"ok": False, "error": summary_fa(len(errors)), "fields": errors}, status_code=422)
+    if item is None:
+        item = MonthlyExpense(user_id=user.id, title=form["title"], amount_toman=v["amount"], due_day=v["day"])
+        db.add(item)
+        title_msg = "هزینهٔ ماهانه اضافه شد"
+    else:
+        item.title = form["title"]
+        item.amount_toman = v["amount"]
+        item.due_day = v["day"]
+        title_msg = "تغییرات ذخیره شد"
+    db.commit()
+    return _json({"ok": True, "id": item.id, "title": title_msg})
+
+
+@router.post("/expenses")
+async def api_expenses_create(request: Request, db: Session = Depends(get_db)):
+    return await _api_expense_write(request, db, None)
+
+
+@router.post("/expenses/{expense_id}")
+async def api_expenses_update(expense_id: int, request: Request, db: Session = Depends(get_db)):
+    return await _api_expense_write(request, db, expense_id)
+
+
+@router.post("/expenses/{expense_id}/delete")
+async def api_expenses_delete(expense_id: int, request: Request, db: Session = Depends(get_db)):
+    require_csrf(request, request.headers.get("x-csrf-token"))
+    user = get_authenticated_user(request, db)
+    if user is None:
+        return _login_required()
+    item = _owned_expense_api(db, user, expense_id)
+    if item is None:
+        return _json({"ok": False, "error": "هزینهٔ ماهانه پیدا نشد.", "fields": {}}, status_code=404)
+    db.delete(item)
+    db.commit()
+    return _json({"ok": True, "id": expense_id, "title": "هزینهٔ ماهانه حذف شد"})
+
+
+@router.post("/expenses/{expense_id}/paid")
+async def api_expenses_paid(expense_id: int, request: Request, db: Session = Depends(get_db)):
+    from app.daily_spend import JALALI_MONTHS
+
+    require_csrf(request, request.headers.get("x-csrf-token"))
+    user = get_authenticated_user(request, db)
+    if user is None:
+        return _login_required()
+    item = _owned_expense_api(db, user, expense_id)
+    if item is None:
+        return _json({"ok": False, "error": "هزینهٔ ماهانه پیدا نشد.", "fields": {}}, status_code=404)
+    today = tehran_today()
+    item.paid_jy = today.year
+    item.paid_jm = today.month
+    db.commit()
+    title = (item.title or "").strip() or "هزینه"
+    return _json({"ok": True, "id": item.id, "title": f"{title} {JALALI_MONTHS[today.month - 1]} پرداخت شد"})
+
+
+@router.post("/expenses/{expense_id}/unpaid")
+async def api_expenses_unpaid(expense_id: int, request: Request, db: Session = Depends(get_db)):
+    from app.debts import is_expense_paid
+
+    require_csrf(request, request.headers.get("x-csrf-token"))
+    user = get_authenticated_user(request, db)
+    if user is None:
+        return _login_required()
+    item = _owned_expense_api(db, user, expense_id)
+    if item is None:
+        return _json({"ok": False, "error": "هزینهٔ ماهانه پیدا نشد.", "fields": {}}, status_code=404)
+    today = tehran_today()
+    if not is_expense_paid(item, today):
+        return _json({"ok": False, "error": "این هزینه در این ماه پرداخت نشده بود.", "fields": {}}, status_code=409)
+    item.paid_jy = None
+    item.paid_jm = None
+    db.commit()
+    return _json({"ok": True, "id": item.id, "title": "پرداخت این ماه برداشته شد"})
 
 
 @router.get("/settings")

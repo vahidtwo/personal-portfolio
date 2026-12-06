@@ -826,6 +826,8 @@ class HomeActivity : AppCompatActivity() {
                 startActivity(Intent(this, SpendsActivity::class.java))
             item.key == "assets" && BuildConfig.NATIVE_ASSETS ->
                 startActivity(Intent(this, AssetsActivity::class.java))
+            item.key == "debts" && BuildConfig.NATIVE_DEBTS ->
+                startActivity(Intent(this, DebtsActivity::class.java))
             else -> openWeb(item.href)
         }
     }
@@ -839,6 +841,8 @@ class HomeActivity : AppCompatActivity() {
                 )
             BuildConfig.NATIVE_ASSETS && app.myinventory.assets.AssetsModel.isAssetsPath(path) ->
                 startActivity(Intent(this, AssetsActivity::class.java))
+            BuildConfig.NATIVE_DEBTS && app.myinventory.debts.DebtsModel.isDebtsPath(path) ->
+                startActivity(Intent(this, DebtsActivity::class.java))
             else ->
                 startActivity(Intent(this, MainActivity::class.java).putExtra(MainActivity.EXTRA_PATH, path))
         }

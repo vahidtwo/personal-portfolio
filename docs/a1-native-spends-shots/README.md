@@ -16,4 +16,4 @@ Chrome fixes after Fail on `e95607e`: ⋯ overflow (no always-visible red حذف
 | 07-dark-delete.png | dark | delete confirm (amount · date) |
 | 08-dark-empty.png | dark | first-time empty + steps |
 
-SHA of PR: *(updated on push)*
+SHA of PR: `36c0899`

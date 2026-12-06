@@ -10,6 +10,6 @@ class DirectFlavorTest {
         assertTrue(BuildConfig.IN_APP_UPDATES)
         assertTrue(UpdateCheck.inAppUpdatesEnabled)
         assertEquals("app.myinventory", BuildConfig.APPLICATION_ID)
-        assertEquals(25, BuildConfig.VERSION_CODE)
+        assertEquals(26, BuildConfig.VERSION_CODE)
     }
 }

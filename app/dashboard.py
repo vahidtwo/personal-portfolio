@@ -390,34 +390,44 @@ def usd_sparkline(values: list[float]) -> dict | None:
             "label": f"معادل دلاری دارایی در ۷ روز گذشته: {amounts}، {trend}"}
 
 
+def week_series_pct(values: list[float]) -> Decimal | None:
+    """Percent change first → last of a week_trends series, or None when not computable."""
+    if len(values) < 2 or not values[0]:
+        return None
+    first = Decimal(str(values[0]))
+    last = Decimal(str(values[-1]))
+    return (last - first) / first * Decimal("100")
+
+
 def sparkline(row_key: str, name_fa: str, values: list[float], chip: dict, width: int) -> dict | None:
-    """Mini chart for one asset row; direction and label follow the row's 7-day chip."""
+    """Mini chart for one asset row; kind/color and aria % from first → last of values
+    (same baseline as the week chip). Prefer the caller's chip label when kinds match."""
     path = sparkline_path(values, width)
     if not path:
         return None
-    kind = chip.get("kind")
-    if kind not in ("up", "down", "flat"):
-        kind = "up" if values[-1] > values[0] else "down" if values[-1] < values[0] else "flat"
-    pct = chip.get("label", "").replace("▲", "").replace("▼", "").strip()
+    pct = week_series_pct(values)
+    series_chip = _chip(pct, "بدون تغییر") if pct is not None else {"kind": "flat", "label": "بدون تغییر"}
+    kind = series_chip["kind"]
+    label_chip = chip if chip.get("kind") == kind else series_chip
+    pct_txt = label_chip.get("label", "").replace("▲", "").replace("▼", "").strip()
     if kind == "flat":
         trend = "بدون تغییر"
     else:
         trend = "بالا رفت" if kind == "up" else "پایین آمد"
-        if pct and pct != "—":
-            trend += "، " + pct
+        if pct_txt and pct_txt != "—":
+            trend += "، " + pct_txt
     end = path.split(" ")[-1].split(",")
     return {"path": path, "kind": kind, "width": width, "end_x": end[0], "end_y": end[1],
             "label": f"قیمت واحد {name_fa} در ۷ روز گذشته: {trend}"}
 
 
-def asset_week_change(row, then_prices: dict[str, Decimal] | None) -> tuple[dict, str]:
-    """Unit-price change of one asset vs the 7-day reference snapshot: chip + sort key."""
+def asset_week_change(row, values: list[float]) -> tuple[dict, str]:
+    """Unit-price change of one asset from its week_trends series (first → last): chip + sort key."""
     if row.key in NO_PRICE_MOVE_KEYS:
         return {"kind": "flat", "label": "بدون تغییر"}, "0"
-    then = (then_prices or {}).get(row.key)
-    if row.unit_price is None or then is None or then == 0:
+    pct = week_series_pct(values)
+    if pct is None:
         return {"kind": "none", "label": "—"}, ""
-    pct = (Decimal(row.unit_price) - then) / then * Decimal("100")
     return _chip(pct, "بدون تغییر"), str(pct)
 
 
@@ -551,9 +561,6 @@ async def dashboard(request: Request, db: Session = Depends(get_db)):
         .all()
     )
     changes = net_worth_changes(recent_snaps, view, debt_total, now)
-    week_prices = snapshot_unit_prices(
-        reference_snapshot(recent_snaps, now, CHANGE_WINDOWS[1][1], CHANGE_WINDOWS[1][2])
-    )
     week_trends = build_week_asset_trends(recent_snaps, view, now)
     usd_row = next((row for row in view.rows if row.key == "usd"), None)
     usd_price = usd_row.unit_price if usd_row is not None else None
@@ -561,7 +568,8 @@ async def dashboard(request: Request, db: Session = Depends(get_db)):
     for row in view.rows:
         places = ASSET_META[row.key]["qty_places"]
         share = (row.value_toman / total * Decimal("100")).quantize(Decimal("0.1"))
-        week_chip, sort_week = asset_week_change(row, week_prices)
+        week_series = week_trends.get(row.key, [])
+        week_chip, sort_week = asset_week_change(row, week_series)
         if row.key in ("usd", "eur"):
             quantity_label = format_usd(row.quantity, fixed=True)
         else:
@@ -575,8 +583,8 @@ async def dashboard(request: Request, db: Session = Depends(get_db)):
                 "name_fa": row.name_fa,
                 "color": ASSET_SPARKLINE_COLORS.get(row.key, "#9aa3b2"),
                 "week_chip": week_chip,
-                "spark_mob": sparkline(row.key, row.name_fa, week_trends.get(row.key, []), week_chip, 72),
-                "spark_desk": sparkline(row.key, row.name_fa, week_trends.get(row.key, []), week_chip, 64),
+                "spark_mob": sparkline(row.key, row.name_fa, week_series, week_chip, 72),
+                "spark_desk": sparkline(row.key, row.name_fa, week_series, week_chip, 64),
                 "quantity_label": quantity_label,
                 "unit_fa": {"usd": "دلار", "eur": "یورو"}.get(row.key, row.unit_fa),
                 "unit_price_label": format_toman(row.unit_price),

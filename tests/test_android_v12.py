@@ -102,8 +102,19 @@ def test_webview_error_page_is_retry_only():
 
 def test_tab_launch_shows_skeleton_not_blank():
     main = _read(KT / "MainActivity.kt")
+    skel = _read(KT / "LoadingSkeleton.kt")
+    home = _read(KT / "HomeActivity.kt")
+    gate = _read(KT / "StartupGate.kt")
     assert "LoadingSkeleton.install" in main
     assert "!tabLaunch && startup.keepSplash" in main
+    # Clean logo cover (not grey bars + ProgressBar).
+    assert "ic_launcher_round" in skel
+    assert "ProgressBar" not in skel
+    assert "GradientDrawable" not in skel
+    assert "coverShowDelayMs" in main and "COVER_DELAY_MS" in gate
+    # Cold home with no cache paints skeleton immediately (no 1s blank).
+    assert "renderSkeleton()" in home
+    assert "postDelayed({ if (screen == Screen.HOME && lastHome == null) renderSkeleton()" not in home
 
 
 def test_review_fixes_in_home_activity():

@@ -1,42 +1,49 @@
 package app.myinventory
 
-import android.content.Context
-import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
 import android.view.View
 import android.widget.FrameLayout
-import android.widget.LinearLayout
-import android.widget.ProgressBar
-import android.content.res.ColorStateList
+import android.widget.ImageView
 
 /**
- * Phase 4: the cover shown over a WebView tab until its first paint. Grey blocks in the home's
- * colours (light/dark, RTL) plus a small spinner, instead of a blank window.
+ * Cover shown over a WebView tab until its first paint. Same centered logo B as the launch splash /
+ * activity_main cover (light/dark bg), not grey placeholder bars or a spinner.
  */
 object LoadingSkeleton {
     fun install(cover: FrameLayout, dark: Boolean) {
-        val ctx = cover.context
         val bg = if (dark) 0xFF050608.toInt() else 0xFFEEF1F8.toInt()
-        val block = if (dark) 0xFF1B2030.toInt() else 0xFFE6EAF3.toInt()
-        val accent = if (dark) 0xFF3EE0B8.toInt() else 0xFF08735A.toInt()
-        cover.removeAllViews()
         cover.setBackgroundColor(bg)
         cover.layoutDirection = View.LAYOUT_DIRECTION_RTL
         cover.contentDescription = "در حال بارگذاری"
-        val col = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(ctx, 16), dp(ctx, 16), dp(ctx, 16), 0) }
-        // title line (start = right in RTL), then cards
-        col.addView(bar(ctx, block, 8), LinearLayout.LayoutParams(dp(ctx, 140), dp(ctx, 22)).apply { gravity = Gravity.START })
-        for (h in listOf(120, 72, 72, 72, 160)) {
-            col.addView(bar(ctx, block, 16), LinearLayout.LayoutParams(-1, dp(ctx, h)).apply { topMargin = dp(ctx, 12) })
+        ensureLogo(cover)
+    }
+
+    private fun ensureLogo(cover: FrameLayout) {
+        val existing = (0 until cover.childCount)
+            .map { cover.getChildAt(it) }
+            .filterIsInstance<ImageView>()
+            .firstOrNull()
+        if (existing != null) {
+            existing.visibility = View.VISIBLE
+            // Drop leftover bars/spinner from older installs that wiped the logo.
+            for (i in cover.childCount - 1 downTo 0) {
+                val child = cover.getChildAt(i)
+                if (child !== existing) cover.removeViewAt(i)
+            }
+            return
         }
-        cover.addView(col, FrameLayout.LayoutParams(-1, -1))
-        val spin = ProgressBar(ctx).apply { indeterminateTintList = ColorStateList.valueOf(accent) }
-        cover.addView(spin, FrameLayout.LayoutParams(dp(ctx, 36), dp(ctx, 36), Gravity.CENTER))
+        cover.removeAllViews()
+        val logo = ImageView(cover.context).apply {
+            setImageResource(R.mipmap.ic_launcher_round)
+            contentDescription = cover.context.getString(R.string.app_name)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+        }
+        cover.addView(
+            logo,
+            FrameLayout.LayoutParams(dp(cover, 160), dp(cover, 160), Gravity.CENTER),
+        )
     }
 
-    private fun bar(ctx: Context, color: Int, radius: Int) = View(ctx).apply {
-        background = GradientDrawable().apply { setColor(color); cornerRadius = dp(ctx, radius).toFloat() }
-    }
-
-    private fun dp(ctx: Context, v: Int) = (v * ctx.resources.displayMetrics.density).toInt()
+    private fun dp(cover: FrameLayout, v: Int) =
+        (v * cover.resources.displayMetrics.density).toInt()
 }

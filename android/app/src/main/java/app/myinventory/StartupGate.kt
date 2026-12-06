@@ -40,8 +40,13 @@ class StartupGate {
     companion object {
         const val TAG = "MIStartup"
         const val SPLASH_MAX_MS = 2500L
+        /** After first paint, wait this long before showing the cover again so fast navigations do not thrash. */
+        const val COVER_DELAY_MS = 280L
 
         fun shouldKeepSplash(painted: Boolean, elapsedMs: Long): Boolean = !painted && elapsedMs < SPLASH_MAX_MS
+
+        /** Immediate cover on cold / first load; delayed after a page has already painted. */
+        fun coverShowDelayMs(hasPainted: Boolean): Long = if (hasPainted) COVER_DELAY_MS else 0L
 
         /** Hide the cover on commit only for a real https page; the offline-marker check still runs at onPageFinished. */
         fun revealOnCommit(url: String?, readingOldPrivacy: Boolean, errorPending: Boolean): Boolean =

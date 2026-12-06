@@ -453,8 +453,22 @@ class MainActivity : AppCompatActivity() {
         (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
             android.content.res.Configuration.UI_MODE_NIGHT_YES
 
+    private val showCoverRunnable = Runnable {
+        if (!isFinishing && !isDestroyed) loading.visibility = View.VISIBLE
+    }
+
     private fun showLoading(show: Boolean) {
-        loading.visibility = if (show) View.VISIBLE else View.GONE
+        loading.removeCallbacks(showCoverRunnable)
+        if (!show) {
+            loading.visibility = View.GONE
+            return
+        }
+        val delay = StartupGate.coverShowDelayMs(startup.hasPainted)
+        if (delay <= 0L) {
+            loading.visibility = View.VISIBLE
+        } else {
+            loading.postDelayed(showCoverRunnable, delay)
+        }
     }
 
     /** Never leave Android's "Webpage not available" page up: show our Persian error screen. */

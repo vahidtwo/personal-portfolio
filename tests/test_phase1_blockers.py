@@ -43,9 +43,13 @@ def test_spend_form_has_leave_warning(client, no_network):
     assert re.search(r'<form[^>]*id="daily-spend-form"[^>]*data-leave-warn', html)
     assert "/static/leave-guard.js" in html
     js = (STATIC / "leave-guard.js").read_text(encoding="utf-8")
-    assert 'addEventListener("beforeunload"' in js and "defaultValue" in js
+    assert 'addEventListener("beforeunload"' in js
+    assert 'addEventListener("input"' in js and 'addEventListener("change"' in js
+    assert "window.LeaveGuard" in js and "clear:" in js.replace(" ", "")
     assert "if (submitting) return;" in js  # submitting never warns
     assert '"/static/leave-guard.js"' in (STATIC / "sw.js").read_text(encoding="utf-8")
+    sp = (STATIC / "spending-page.js").read_text(encoding="utf-8")
+    assert "LeaveGuard.markDirty" in sp and "LeaveGuard.clear" in sp
 
 
 def test_leave_guard_dirty_logic_in_node():
@@ -55,25 +59,42 @@ def test_leave_guard_dirty_logic_in_node():
     code = """
 const listeners = {};
 function input(name, value, def) { return { name, type: "text", tagName: "INPUT", value, defaultValue: def }; }
-const form = { elements: [], addEventListener(t, f) { listeners["form:" + t] = f; } };
+const form = {
+  elements: [],
+  hasAttribute(n) { return n === "data-leave-warn"; },
+  addEventListener(t, f) { listeners["form:" + t] = f; },
+};
 global.document = { querySelectorAll: () => [form] };
 global.window = { addEventListener(t, f) { listeners[t] = f; } };
 eval(process.argv[1]);
 const res = [];
 function leave() { const e = { returnValue: undefined, preventDefault() { this.p = true; } }; listeners.beforeunload(e); return !!e.p; }
-form.elements = [input("amount_toman", "", ""), input("year", "1405", "1405"), { name: "csrf", type: "hidden", value: "x", defaultValue: "y" }];
-res.push(leave());                       // untouched (prefilled date, hidden fields ignored) -> no warning
+form.elements = [input("amount_toman", "", ""), input("jy", "1404", "1404"), input("jm", "9", "9"), input("year", "1405", "1405")];
+res.push(leave());                       // untouched -> no warning
+// Month AJAX / date init: programmatic value write, no input/change event
+form.elements[1].value = "1405";
+form.elements[2].value = "10";
+form.elements[3].value = "1405";
+res.push(leave());                       // jy/jm/year alone must NOT warn
+listeners["form:input"]({ target: form.elements[0] });
 form.elements[0].value = "150000";
-res.push(leave());                       // typed -> warning
+res.push(leave());                       // user-typed amount -> warning
+window.LeaveGuard.clear(form);
+res.push(leave());                       // clear after save -> no warning
+listeners["form:input"]({ target: form.elements[0] });
+res.push(leave());                       // dirty again
 listeners["form:submit"]({ defaultPrevented: false });
 res.push(leave());                       // submitting -> no warning
 listeners.pageshow({});
 listeners["form:submit"]({ defaultPrevented: true });
 res.push(leave());                       // submit cancelled (offline) -> still warns
+form.removeAttribute = function () {};
+form.hasAttribute = function () { return false; };
+res.push(leave());                       // data-leave-warn removed -> no warning
 console.log(JSON.stringify(res));
 """
     out = subprocess.run(["node", "-e", code, js], capture_output=True, text=True, check=True).stdout
-    assert json.loads(out) == [False, True, False, True]
+    assert json.loads(out) == [False, False, True, False, True, False, True, False]
 
 
 # ---- 2. Offline dashboard copy never outlives the session ------------------------------------

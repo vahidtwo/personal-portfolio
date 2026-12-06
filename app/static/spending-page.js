@@ -166,7 +166,13 @@
       if (which === "yesterday") setDate(parts("data-yesterday"));
       if (other && focus) form.elements.day.focus();
     }
-    $$("button", dchips).forEach(function (b) { b.addEventListener("click", function () { pickDay(b.getAttribute("data-sp-day"), true); }); });
+    $$("button", dchips).forEach(function (b) {
+      b.addEventListener("click", function () {
+        pickDay(b.getAttribute("data-sp-day"), true);
+        // Date chips are outside input/change; mark leave-warn dirty only on a real tap.
+        if (window.LeaveGuard && window.LeaveGuard.markDirty) window.LeaveGuard.markDirty(form);
+      });
+    });
     var hasDateErr = !!$(".sp-custom .sp-invalid", form);
     var cur = current();
     pickDay(hasDateErr ? "other" : cur === parts("data-today").join("-") ? "today" : cur === parts("data-yesterday").join("-") ? "yesterday" : "other");

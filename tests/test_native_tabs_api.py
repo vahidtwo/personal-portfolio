@@ -173,6 +173,9 @@ def test_debts_and_expenses_json(client, clock):
     assert data["summary"]["total_label"] == format_toman(Decimal(2_357_000 * 12))
     assert data["summary"]["expenses_label"] == format_toman(Decimal(7_130_000))
     assert data["next"] and data["next"]["title"] == "وام نمونه"
+    assert len(data["expenses"]) == 1 and data["expenses"][0]["amount"] == "7130000"
+    assert data["empty_debts"] is False and data["empty_expenses"] is False
+    assert data["reminder_options"][0][0] == "-1"
     exp = client.get("/api/expenses").json()
     assert exp["expenses"][0]["amount"] == "7130000" and exp["expenses"][0]["due_day"] == 1
 
@@ -282,3 +285,62 @@ def test_api_assets_save_qty(client, no_network):
         headers=_csrf_header(client),
     )
     assert bad.status_code == 422 and "btc" in bad.json()["fields"]
+
+
+def test_api_debts_write_create_pay_delete(client, clock):
+    from app.db import SessionLocal
+    from app.models import Debt
+
+    _register(client)
+    body = {
+        "title": "قسط تست",
+        "monthly_toman": "1000000",
+        "months_left": "3",
+        "due_year": "1405",
+        "due_month": "10",
+        "due_day": "15",
+        "reminder_days_before": "1",
+    }
+    assert client.post("/api/debts", json=body).status_code == 400
+    created = client.post("/api/debts", json=body, headers=_csrf_header(client))
+    assert created.status_code == 200 and created.json()["ok"] is True
+    debt_id = created.json()["id"]
+    page = client.get("/api/debts").json()
+    assert any(d["id"] == debt_id for d in page["debts"])
+    paid = client.post(
+        f"/api/debts/{debt_id}/paid",
+        json={"expect": "3"},
+        headers=_csrf_header(client),
+    )
+    assert paid.status_code == 200 and paid.json()["ok"] is True
+    again = client.post(
+        f"/api/debts/{debt_id}/paid",
+        json={"expect": "3"},
+        headers=_csrf_header(client),
+    )
+    assert again.status_code == 409
+    deleted = client.post(f"/api/debts/{debt_id}/delete", json={}, headers=_csrf_header(client))
+    assert deleted.status_code == 200 and deleted.json()["ok"] is True
+    db = SessionLocal()
+    assert db.get(Debt, debt_id).deleted_at is not None
+    db.close()
+
+
+def test_api_expenses_write_create_pay_delete(client, clock):
+    from app.db import SessionLocal
+    from app.models import MonthlyExpense
+
+    _register(client)
+    body = {"title": "اجاره", "amount_toman": "5000000", "due_day": "5"}
+    created = client.post("/api/expenses", json=body, headers=_csrf_header(client))
+    assert created.status_code == 200 and created.json()["ok"] is True
+    exp_id = created.json()["id"]
+    paid = client.post(f"/api/expenses/{exp_id}/paid", json={}, headers=_csrf_header(client))
+    assert paid.status_code == 200 and paid.json()["ok"] is True
+    unpaid = client.post(f"/api/expenses/{exp_id}/unpaid", json={}, headers=_csrf_header(client))
+    assert unpaid.status_code == 200 and unpaid.json()["ok"] is True
+    deleted = client.post(f"/api/expenses/{exp_id}/delete", json={}, headers=_csrf_header(client))
+    assert deleted.status_code == 200 and deleted.json()["ok"] is True
+    db = SessionLocal()
+    assert db.get(MonthlyExpense, exp_id) is None
+    db.close()

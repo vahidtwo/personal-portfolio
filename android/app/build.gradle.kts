@@ -39,6 +39,8 @@ android {
         buildConfigField("boolean", "NATIVE_SPENDS", "true")
         // Native دارایی‌ها tab (Compose). false sends the assets tab back to the web page.
         buildConfigField("boolean", "NATIVE_ASSETS", "true")
+        // Native بدهی‌ها tab (Compose). false sends the debts tab back to the web page.
+        buildConfigField("boolean", "NATIVE_DEBTS", "true")
     }
 
     buildFeatures {

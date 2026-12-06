@@ -35,7 +35,6 @@ def test_assets_uses_api_assets_not_webview_confirm():
     assert "window.confirm" not in src and "AlertDialog" not in src
     assert "ModalBottomSheet" in src
     assert "NativeSession.post" in src
-    assert "NATIVE_DEBTS" not in src
     assert "اولین دارایی‌تان را اضافه کنید" in src
     assert "ارزش امروز (تومان)" in src
     assert "قیمت خرید (تومان، اختیاری)" in src

@@ -39,6 +39,10 @@ def test_debts_uses_api_not_webview_confirm():
     assert "وام یا قسطی ثبت نشده است" in src
     assert "هزینهٔ ماهانه" in src
     assert "/api/salary" in src
+    assert 'LabeledField("سال"' in src
+    assert 'LabeledField("ماه"' in src
+    assert 'LabeledField("روز"' in src
+    assert "تاریخ قسط بعدی" in src
 
 
 def test_debts_model_paths():

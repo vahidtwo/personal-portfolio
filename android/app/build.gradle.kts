@@ -45,6 +45,8 @@ android {
         buildConfigField("boolean", "NATIVE_NOTIFS_MCP", "true")
         // Native asset detail/chart (tap home/assets row → AssetDetailChartActivity).
         buildConfigField("boolean", "NATIVE_ASSET_DETAIL", "true")
+        // A6: MainActivity WebView is admin-only (+ explicit force-web fallbacks); no general shell.
+        buildConfigField("boolean", "WEBVIEW_ADMIN_ONLY", "true")
     }
 
     buildFeatures {

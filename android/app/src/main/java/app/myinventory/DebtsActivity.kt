@@ -1199,7 +1199,7 @@ class DebtsActivity : AppCompatActivity() {
     }
 
     private fun openWeb(path: String) {
-        startActivity(Intent(this, MainActivity::class.java).putExtra(MainActivity.EXTRA_PATH, path))
+        startActivity(MainActivity.webIntent(this, path, forceWeb = true))
     }
 
     private fun goToLogin() {

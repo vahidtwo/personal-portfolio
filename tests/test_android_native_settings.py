@@ -16,7 +16,13 @@ def test_flag_keeps_web_fallback():
     assert 'buildConfigField("boolean", "NATIVE_SETTINGS", "true")' in g
     home = _read(KT / "HomeActivity.kt")
     assert 'item.key == "settings" && BuildConfig.NATIVE_SETTINGS' in home
-    assert "else -> openWeb(item.href)" in home or "else -> openWeb" in home or "else openWeb(item.href)" in home
+    # Flag-false tabs still open WebView (A6: via webIntent forceWeb).
+    assert (
+        "else -> openWeb(item.href)" in home
+        or "else -> openWeb" in home
+        or "else openWeb(item.href)" in home
+        or "MainActivity.webIntent(this, item.href" in home
+    )
 
 
 def test_activity_registered_not_exported():

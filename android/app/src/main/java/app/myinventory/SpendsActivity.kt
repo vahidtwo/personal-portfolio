@@ -31,7 +31,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
@@ -56,6 +60,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.myinventory.spends.SpendBar
 import app.myinventory.spends.SpendMonth
 import app.myinventory.spends.SpendParent
 import app.myinventory.spends.SpendRow
@@ -235,7 +240,7 @@ class SpendsActivity : AppCompatActivity() {
                         Text("این خرج حذف شود؟", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
                         Spacer(Modifier.height(10.dp))
                         Text(
-                            "${row.name} · ${if (masked) MASK else row.amountLabel} تومان",
+                            SpendsModel.deleteConfirmLine(row, if (masked) MASK else row.amountLabel),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -318,6 +323,10 @@ class SpendsActivity : AppCompatActivity() {
             } else {
                 SummaryTile("جمع ${data.monthName}", if (masked) MASK else data.monthLabel)
             }
+            if (data.top.isNotEmpty()) {
+                Spacer(Modifier.height(12.dp))
+                CategoryBars(data.top, masked)
+            }
             Spacer(Modifier.height(12.dp))
         }
         AppCard {
@@ -329,8 +338,18 @@ class SpendsActivity : AppCompatActivity() {
                     Text(data.countLabel, style = MaterialTheme.typography.bodySmall, color = DaraiitoTheme.extended.textMuted)
                     Spacer(Modifier.height(10.dp))
                     data.groups.forEach { g ->
-                        Text(g.label, style = MaterialTheme.typography.labelLarge, color = DaraiitoTheme.extended.textMuted)
-                        Spacer(Modifier.height(8.dp))
+                        Row(
+                            Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(g.label, style = MaterialTheme.typography.labelLarge, color = DaraiitoTheme.extended.textMuted)
+                            Text(
+                                if (masked) "$MASK تومان" else "${g.totalLabel} تومان",
+                                style = MaterialTheme.typography.bodySmall.copy(textDirection = TextDirection.Ltr),
+                                color = DaraiitoTheme.extended.textMuted,
+                            )
+                        }
                         g.rows.forEach { row ->
                             SpendItem(row, masked, onEdit = { onEdit(row) }, onDelete = { onDelete(row) })
                             Spacer(Modifier.height(8.dp))
@@ -349,9 +368,17 @@ class SpendsActivity : AppCompatActivity() {
                 }
                 !data.hasAny -> {
                     Spacer(Modifier.height(12.dp))
-                    Text("هنوز خرجی ثبت نشده", style = MaterialTheme.typography.titleSmall)
+                    Text("اولین خرجتان را ثبت کنید", style = MaterialTheme.typography.titleSmall)
                     Spacer(Modifier.height(8.dp))
-                    Text("اولین خرج را همین حالا بنویسید.", style = MaterialTheme.typography.bodyMedium, color = DaraiitoTheme.extended.textMuted)
+                    Text(
+                        "هر خرج روزانه را با مبلغ و دسته ثبت کنید تا ببینید پولتان بیشتر کجا می‌رود.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = DaraiitoTheme.extended.textMuted,
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    EmptyStep("۱", "مبلغ و دسته را بزنید", "تاریخ امروز از قبل انتخاب شده است")
+                    Spacer(Modifier.height(8.dp))
+                    EmptyStep("۲", "در اپ اندروید، خودکار از پیامک", "پیامک‌های «برداشت» بانک خودکار ثبت می‌شوند")
                     Spacer(Modifier.height(14.dp))
                     PrimaryButton("ثبت اولین خرج", onAdd, Modifier.fillMaxWidth())
                 }
@@ -359,15 +386,69 @@ class SpendsActivity : AppCompatActivity() {
                     Spacer(Modifier.height(12.dp))
                     Text("در ${data.monthName} خرجی ثبت نشده است", style = MaterialTheme.typography.titleSmall)
                     Spacer(Modifier.height(8.dp))
-                    Text("اگر خرجی جا مانده، همین حالا ثبتش کنید.", style = MaterialTheme.typography.bodyMedium, color = DaraiitoTheme.extended.textMuted)
+                    Text(
+                        "اگر خرجی جا مانده، همین حالا ثبتش کنید؛ تاریخ را می‌توانید عوض کنید.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = DaraiitoTheme.extended.textMuted,
+                    )
                     Spacer(Modifier.height(14.dp))
                     SecondaryButton("ثبت خرج در ${data.monthName}", onAdd, Modifier.fillMaxWidth(), icon = AppIcons.Edit)
                 }
             }
         }
-        if (!data.isFutureMonth && data.hasAny) {
+        if (!data.isFutureMonth && data.hasAny && data.groups.isNotEmpty()) {
             Spacer(Modifier.height(16.dp))
             PrimaryButton("ثبت خرج", onAdd, Modifier.fillMaxWidth(), icon = AppIcons.Edit)
+        }
+    }
+
+    @Composable
+    private fun EmptyStep(n: String, title: String, sub: String) {
+        Row(verticalAlignment = Alignment.Top) {
+            Box(
+                Modifier.size(28.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(faDigits(n), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onPrimaryContainer)
+            }
+            Spacer(Modifier.width(10.dp))
+            Column {
+                Text(title, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
+                Text(sub, style = MaterialTheme.typography.bodySmall, color = DaraiitoTheme.extended.textMuted)
+            }
+        }
+    }
+
+    @Composable
+    private fun CategoryBars(bars: List<SpendBar>, masked: Boolean) {
+        AppCard(padding = 12.dp) {
+            Text(
+                "خرج این ماه به تفکیک دسته",
+                style = MaterialTheme.typography.labelLarge,
+                color = DaraiitoTheme.extended.textMuted,
+            )
+            Spacer(Modifier.height(10.dp))
+            bars.take(4).forEach { bar ->
+                val color = Color(SpendsModel.parseColor(bar.color))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text(bar.name, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
+                    Text(
+                        if (masked) "$MASK تومان، $MASK" else "${bar.amountLabel} تومان، ${bar.shareLabel}",
+                        style = MaterialTheme.typography.bodySmall.copy(textDirection = TextDirection.Ltr),
+                        color = DaraiitoTheme.extended.textMuted,
+                    )
+                }
+                Spacer(Modifier.height(6.dp))
+                Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(999.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh)) {
+                    Box(
+                        Modifier.fillMaxWidth((bar.share.coerceIn(2, 100)) / 100f)
+                            .height(6.dp)
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(color),
+                    )
+                }
+                Spacer(Modifier.height(10.dp))
+            }
         }
     }
 
@@ -388,41 +469,55 @@ class SpendsActivity : AppCompatActivity() {
     @Composable
     private fun SpendItem(row: SpendRow, masked: Boolean, onEdit: () -> Unit, onDelete: () -> Unit) {
         val color = Color(SpendsModel.parseColor(row.color))
-        Column(
+        var menuOpen by remember { mutableStateOf(false) }
+        Row(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
                 .background(MaterialTheme.colorScheme.surfaceContainerLowest)
-                .padding(12.dp),
+                .padding(start = 12.dp, top = 10.dp, bottom = 10.dp, end = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    Modifier.size(40.dp).clip(CircleShape).background(color.copy(alpha = 0.18f)),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(row.icon.ifEmpty { row.parentName.take(1) }, color = color, style = MaterialTheme.typography.titleSmall)
+            Box(
+                Modifier.size(40.dp).clip(CircleShape).background(color.copy(alpha = 0.18f)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(row.icon.ifEmpty { row.parentName.take(1) }, color = color, style = MaterialTheme.typography.titleSmall)
+            }
+            Spacer(Modifier.width(10.dp))
+            Column(Modifier.weight(1f)) {
+                Text(row.name, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
+                val sub = buildString {
+                    if (row.fromSms) append("از پیامک · ")
+                    append(row.parentName.ifEmpty { row.dayLabel })
+                    if (row.note.isNotBlank()) append("، ").append(row.note)
                 }
-                Spacer(Modifier.width(10.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(row.name, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
-                    val sub = buildString {
-                        append(row.dayLabel)
-                        if (row.note.isNotBlank()) append(" · ").append(row.note)
-                        if (row.fromSms) append(" · پیامک")
-                    }
-                    Text(sub, style = MaterialTheme.typography.bodySmall, color = DaraiitoTheme.extended.textMuted)
-                }
+                Text(sub, style = MaterialTheme.typography.bodySmall, color = DaraiitoTheme.extended.textMuted)
+            }
+            Column(horizontalAlignment = Alignment.End) {
                 Text(
                     if (masked) MASK else row.amountLabel,
                     style = DaraiitoTheme.amount.large.copy(fontSize = 16.sp, textDirection = TextDirection.Ltr),
                     color = MaterialTheme.colorScheme.onSurface,
                 )
+                Text("تومان", style = MaterialTheme.typography.bodySmall, color = DaraiitoTheme.extended.textMuted)
             }
-            Spacer(Modifier.height(8.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                TextButton(onClick = onEdit, modifier = Modifier.heightIn(min = 44.dp)) {
-                    Text("ویرایش", color = MaterialTheme.colorScheme.primary)
+            Box {
+                IconButton(
+                    onClick = { menuOpen = true },
+                    modifier = Modifier.size(48.dp).semantics {
+                        contentDescription = "گزینه‌های خرج ${row.name}، ${row.dayLabel}"
+                    },
+                ) {
+                    Icon(AppIcons.More, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                TextButton(onClick = onDelete, modifier = Modifier.heightIn(min = 44.dp)) {
-                    Text("حذف", color = MaterialTheme.colorScheme.error)
+                DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                    DropdownMenuItem(
+                        text = { Text("ویرایش") },
+                        onClick = { menuOpen = false; onEdit() },
+                    )
+                    DropdownMenuItem(
+                        text = { Text("حذف…", color = MaterialTheme.colorScheme.error) },
+                        onClick = { menuOpen = false; onDelete() },
+                    )
                 }
             }
         }

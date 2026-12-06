@@ -22,6 +22,8 @@ class NativeSpendsTest {
               "is_current_month":true,"is_future_month":false,
               "prev":{"year":1405,"month":6},"next":{"year":1405,"month":8},
               "today_label":"۱۲۵٬۰۰۰","month_label":"۱٬۷۹۹٬۰۰۰",
+              "top":[{"name":"خوراک","color":"#0d9f7a","share":42,"share_label":"۴۲٪","amount_label":"۷۵۵٬۰۰۰"}],
+              "rest_count":1,
               "groups":[{"date":"2026-09-28","label":"امروز","total_label":"۱۲۵٬۰۰۰",
                 "rows":[{"id":9,"jalali":[1405,7,6],"day_label":"امروز","category_id":3,"parent_id":1,
                   "parent_name":"خوراک","name":"نان","icon":"خ","color":"#0d9f7a",
@@ -37,6 +39,11 @@ class NativeSpendsTest {
         assertEquals(1, m.groups.size)
         assertEquals(9, m.groups[0].rows[0].id)
         assertEquals("125000", m.groups[0].rows[0].amount)
+        assertEquals(1, m.top.size)
+        assertEquals("خوراک", m.top[0].name)
+        assertEquals(42, m.top[0].share)
+        assertEquals(1, m.restCount)
+        assertEquals("نان · ۱۲۵٬۰۰۰ تومان · امروز", SpendsModel.deleteConfirmLine(m.groups[0].rows[0], "۱۲۵٬۰۰۰"))
         assertTrue(m.isCurrentMonth)
         assertNull(SpendsModel.parseMonth(JSONObject("""{"year":0,"month":1}""")))
     }

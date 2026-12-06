@@ -32,6 +32,14 @@ data class SpendRow(
 
 data class SpendGroup(val date: String, val label: String, val totalLabel: String, val rows: List<SpendRow>)
 
+data class SpendBar(
+    val name: String,
+    val color: String,
+    val share: Int,
+    val shareLabel: String,
+    val amountLabel: String,
+)
+
 data class SpendMonth(
     val year: Int,
     val month: Int,
@@ -45,6 +53,8 @@ data class SpendMonth(
     val nextMonth: Int,
     val todayLabel: String,
     val monthLabel: String,
+    val top: List<SpendBar>,
+    val restCount: Int,
     val groups: List<SpendGroup>,
     val countLabel: String,
     val totalCount: Int,
@@ -91,6 +101,8 @@ object SpendsModel {
             nextMonth = next.optInt("month"),
             todayLabel = json.optString("today_label"),
             monthLabel = json.optString("month_label"),
+            top = parseBars(json.optJSONArray("top")),
+            restCount = json.optInt("rest_count"),
             groups = parseGroups(json.optJSONArray("groups")),
             countLabel = json.optString("count_label"),
             totalCount = json.optInt("total_count"),
@@ -102,6 +114,10 @@ object SpendsModel {
             yesterday = intList(json.optJSONArray("yesterday")),
         )
     }
+
+    /** Delete confirm copy: category · amount تومان · date (danger only in the sheet). */
+    fun deleteConfirmLine(row: SpendRow, amountShown: String): String =
+        "${row.name} · $amountShown تومان · ${row.dayLabel}"
 
     fun parseCategories(json: JSONObject): List<SpendParent>? {
         val arr = json.optJSONArray("categories") ?: return null
@@ -171,6 +187,24 @@ object SpendsModel {
 
     fun wantsAddForm(path: String?): Boolean =
         path?.contains("add=1") == true
+
+    private fun parseBars(arr: JSONArray?): List<SpendBar> {
+        if (arr == null) return emptyList()
+        val out = mutableListOf<SpendBar>()
+        for (i in 0 until arr.length()) {
+            val b = arr.optJSONObject(i) ?: continue
+            val name = b.optString("name")
+            if (name.isEmpty()) continue
+            out += SpendBar(
+                name = name,
+                color = b.optString("color"),
+                share = b.optInt("share"),
+                shareLabel = b.optString("share_label"),
+                amountLabel = b.optString("amount_label"),
+            )
+        }
+        return out
+    }
 
     private fun parseGroups(arr: JSONArray?): List<SpendGroup> {
         if (arr == null) return emptyList()

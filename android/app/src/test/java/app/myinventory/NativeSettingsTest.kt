@@ -65,7 +65,7 @@ class NativeSettingsTest {
     }
 
     @Test fun versionUsesPersianDigitsAndSeparator() {
-        assertEquals("۱۲٫۲٫۰", SettingsModel.versionLabel("12.2.0", ::faDigits))
+        assertEquals("۱۲٫۳٫۰", SettingsModel.versionLabel("12.3.0", ::faDigits))
     }
 
     @Test fun smallRules() {

@@ -23,12 +23,11 @@ class SmsReceiver : android.content.BroadcastReceiver() {
         if (!base.startsWith("https://")) return
         if (!SmsPrefs.isActive(context)) return
         val keywords = SmsPrefs.keywords(context)
-        val templates = SmsPrefs.templates(context)
         val messages = Telephony.Sms.Intents.getMessagesFromIntent(intent)
         val body = messages.joinToString("") { it.displayMessageBody ?: "" }
         val sender = messages.firstOrNull()?.originatingAddress ?: ""
         // One SMS → at most one spend.
-        val spend = SmsDecision.decide(body, sender, keywords, templates) ?: return
+        val spend = SmsDecision.decide(body, keywords) ?: return
         val amount = spend.amountToman
         val note = spend.note
         val pending = goAsync()

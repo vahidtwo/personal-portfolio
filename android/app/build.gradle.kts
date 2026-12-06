@@ -43,6 +43,8 @@ android {
         buildConfigField("boolean", "NATIVE_DEBTS", "true")
         // Native اعلان‌ها + توکن MCP inside Settings (stop openWeb for those rows).
         buildConfigField("boolean", "NATIVE_NOTIFS_MCP", "true")
+        // Native asset detail/chart (tap home/assets row → AssetDetailChartActivity).
+        buildConfigField("boolean", "NATIVE_ASSET_DETAIL", "true")
     }
 
     buildFeatures {

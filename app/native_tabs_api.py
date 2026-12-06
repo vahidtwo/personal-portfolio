@@ -65,6 +65,20 @@ def _stored_quantities(user) -> dict[str, str]:
     return {name: form[name] for name in HOLDING_FORM_FIELDS}
 
 
+@router.get("/assets/chart")
+async def api_assets_chart(request: Request, db: Session = Depends(get_db)):
+    """Per-asset unit-price OHLC for the native asset detail chart (same payload as the web sheet)."""
+    from app import dashboard as dash
+    from app.portfolio import build_portfolio, load_prices
+
+    user = get_authenticated_user(request, db)
+    if user is None:
+        return _login_required()
+    prices = load_prices(db)
+    view = build_portfolio(user, prices)
+    return _json(dash.build_asset_detail_chart_data(db, user.id, view))
+
+
 @router.get("/assets")
 async def api_assets(request: Request, db: Session = Depends(get_db)):
     user = get_authenticated_user(request, db)

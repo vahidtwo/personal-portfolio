@@ -37,6 +37,7 @@ import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
+import app.myinventory.assets.AssetDetailChartModel
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.IOException
@@ -715,6 +716,17 @@ class HomeActivity : AppCompatActivity() {
             meta.addView(if (r.optBoolean("has_price")) chipView(r.optJSONObject("chip")) else text("بدون قیمت بازار", 12f, c.muted))
             right.addView(meta)
             row.addView(right)
+            val assetKey = r.optString("key")
+            if (BuildConfig.NATIVE_ASSET_DETAIL &&
+                AssetDetailChartModel.isChartableKey(assetKey, r.optBoolean("has_price"))
+            ) {
+                row.isClickable = true
+                row.isFocusable = true
+                row.contentDescription = "نمودار ${r.optString("name_fa")}"
+                row.setOnClickListener {
+                    startActivity(AssetDetailChartActivity.intent(this, assetKey))
+                }
+            }
             list.addView(row)
         }
         content.addView(list, lp(12))

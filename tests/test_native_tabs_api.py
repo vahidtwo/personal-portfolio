@@ -263,3 +263,22 @@ def test_api_spends_write_create_edit_delete(client, no_network, clock):
 
 def test_api_spends_write_needs_login(client):
     assert client.post("/api/spends", json={}, headers={"X-CSRF-Token": "x"}).status_code in (400, 401)
+
+
+def test_api_assets_save_qty(client, no_network):
+    _register(client)
+    _hold(btc="0.25", gold_grams="1")
+    ok = client.post(
+        "/api/assets",
+        json={"quantities": {"btc": "0.5"}, "buy": {"btc": "1000000"}},
+        headers=_csrf_header(client),
+    )
+    assert ok.status_code == 200 and ok.json()["ok"] is True
+    q = _quantities()
+    assert q["btc"] == Decimal("0.5") and q["gold_grams"] == Decimal("1")
+    bad = client.post(
+        "/api/assets",
+        json={"quantities": {"btc": "۱٫۲٫۳"}},
+        headers=_csrf_header(client),
+    )
+    assert bad.status_code == 422 and "btc" in bad.json()["fields"]

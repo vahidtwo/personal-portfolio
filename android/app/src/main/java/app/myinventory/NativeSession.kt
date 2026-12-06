@@ -91,6 +91,18 @@ object NativeSession {
         return r
     }
 
+    /** PATCH with the session-bound CSRF token; a stale token (400) is refreshed once. */
+    @Throws(IOException::class)
+    fun patch(path: String, body: JSONObject, timeoutMs: Int = TIMEOUT_MS): Response {
+        if (csrf == null) refreshCsrf()
+        var r = request("PATCH", path, body, withCsrf = true, timeoutMs = timeoutMs)
+        if (r.status == 400 && r.json.optString("result").isEmpty()) {
+            refreshCsrf()
+            r = request("PATCH", path, body, withCsrf = true, timeoutMs = timeoutMs)
+        }
+        return r
+    }
+
     /** Drop the session from the WebView cookie store too (server cookies may already be gone). */
     fun clearLocal() {
         csrf = null

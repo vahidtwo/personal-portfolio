@@ -47,6 +47,11 @@
             android:exported="false"
             android:windowSoftInputMode="adjustResize"
             android:label="خرج‌ها" />
+        <activity
+            android:name=".AssetsActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize"
+            android:label="دارایی‌ها" />
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.updates"

@@ -539,6 +539,10 @@ class SettingsActivity : AppCompatActivity() {
                 startActivity(Intent(this, SpendsActivity::class.java))
                 finish()
             } else WebNav.ITEMS.firstOrNull { it.key == key }?.let { openWeb(it.href); finish() }
+            "assets" -> if (BuildConfig.NATIVE_ASSETS) {
+                startActivity(Intent(this, AssetsActivity::class.java))
+                finish()
+            } else WebNav.ITEMS.firstOrNull { it.key == key }?.let { openWeb(it.href); finish() }
             else -> WebNav.ITEMS.firstOrNull { it.key == key }?.let { openWeb(it.href); finish() }
         }
     }

@@ -355,6 +355,9 @@ def test_api_debts_write_create_pay_delete(client, clock):
         headers=_csrf_header(client),
     )
     assert paid.status_code == 200 and paid.json()["ok"] is True
+    body = paid.json()
+    assert body["period_label"] == "قسط دی"
+    assert body["title"] == "«قسط دی» از «قسط تست» کم شد. قسط بعدی به ماه بعد رفت."
     again = client.post(
         f"/api/debts/{debt_id}/paid",
         json={"expect": "3"},

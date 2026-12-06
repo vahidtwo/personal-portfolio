@@ -475,7 +475,7 @@ class DebtsActivity : AppCompatActivity() {
                     }
                     if (r?.status == 401) goToLogin()
                     else if (r != null && r.status in 200..299 && r.json.optBoolean("ok")) {
-                        onFlash(r.json.optString("title").ifEmpty { "یک قسط کم شد" })
+                        onFlash(r.json.optString("title").ifEmpty { "قسط پرداخت شد" })
                         onReload()
                     }
                 }

@@ -607,7 +607,14 @@ async def api_debts_paid(debt_id: int, request: Request, db: Session = Depends(g
     debt.last_paid_on = paid_date
     db.add(payment)
     db.commit()
-    return _json({"ok": True, "id": debt.id, "payment_id": payment.id, "title": "یک قسط کم شد", "after": _state(debt)})
+    from app.daily_spend import JALALI_MONTHS
+    loan_title = (debt.title or "").strip() or "قسط"
+    period_label = f"قسط {JALALI_MONTHS[int(payment.period_jm) - 1]}"
+    toast = f"«{period_label}» از «{loan_title}» کم شد. قسط بعدی به ماه بعد رفت."
+    return _json({
+        "ok": True, "id": debt.id, "payment_id": payment.id,
+        "period_label": period_label, "title": toast, "after": _state(debt),
+    })
 
 
 @router.post("/debts/{debt_id}/unpaid")

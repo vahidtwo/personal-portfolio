@@ -247,7 +247,8 @@ def debts_page(
     banner = None
     if undo and undo.get("show"):
         banner = {"id": undo["id"], "title": undo.get("title") or "قسط", "expect": undo["after"][0],
-                  "payment_id": undo.get("payment_id")}
+                  "payment_id": undo.get("payment_id"),
+                  "period_label": undo.get("period_label") or "قسط"}
         undo["show"] = False
         request.session["debt_undo"] = undo
     history = _history_by_debt(db, user, debts, today, banner["payment_id"] if banner else None)
@@ -558,12 +559,18 @@ async def profile_debt_paid(
     db.add(payment)
     db.commit()
     title = (debt.title or "").strip() or "قسط"
+    period_label = f"قسط {JALALI_MONTHS[int(payment.period_jm) - 1]}"
     request.session["debt_undo"] = {
         "id": debt.id, "title": title, "before": before, "after": _state(debt),
         "last_paid_on": previous_paid, "show": True, "payment_id": payment.id,
+        "period_label": period_label,
     }
     if wants_json(request):
-        return JSONResponse({"ok": True, "redirect": DEBTS_URL, "payment_id": payment.id})
+        return JSONResponse({
+            "ok": True, "redirect": DEBTS_URL, "payment_id": payment.id,
+            "period_label": period_label, "title": title,
+            "toast": f"«{period_label}» از «{title}» کم شد. قسط بعدی به ماه بعد رفت.",
+        })
     return RedirectResponse(DEBTS_URL, status_code=303)
 
 

@@ -158,9 +158,9 @@ def test_paid_moves_one_instalment_and_undo_restores(client, no_network, clock):
     r = client.post(f"/profile/debts/{debt_id}/paid", data={"expect": "52", "csrf": t}, follow_redirects=False)
     assert r.status_code == 303 and _debt(debt_id) == (51, 1405, 9, 1)
     page = with_amounts(client, P)
-    assert "یک قسط از «وام ازدواج» کم شد. قسط بعدی به ماه بعد رفت." in page and f'action="/profile/debts/{debt_id}/unpaid"' in page
+    assert "«قسط آبان» از «وام ازدواج» کم شد. قسط بعدی به ماه بعد رفت." in page and f'action="/profile/debts/{debt_id}/unpaid"' in page
     assert "قسط بعدی: <b>وام ازدواج</b>، ۱ آذر" in page
-    assert "یک قسط از" not in with_amounts(client, P)  # banner shown once
+    assert "کم شد. قسط بعدی به ماه بعد رفت." not in with_amounts(client, P)  # banner shown once
     # double tap / stale tab: the count the user saw no longer matches -> nothing changes
     client.post(f"/profile/debts/{debt_id}/paid", data={"expect": "52", "csrf": t})
     assert _debt(debt_id) == (51, 1405, 9, 1)

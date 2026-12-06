@@ -176,7 +176,7 @@ def test_pay_shows_undo_toast_once_with_payment_id_and_highlights_new_row(client
     assert r.status_code == 303
     html = _page(client)
     assert 'class="p6-toast"' in html and "data-dv-banner" in html
-    assert "یک قسط از «وام مسکن» کم شد. قسط بعدی به ماه بعد رفت." in html
+    assert "«قسط شهریور» از «وام مسکن» کم شد. قسط بعدی به ماه بعد رفت." in html
     assert 'data-dv-banner-undo>بازگرداندن</button>' in html
     assert 'برگردان</button>' not in html.replace("بازگرداندن", "")
     assert f'action="/profile/debts/{debt_id}/unpaid"' in html
@@ -261,7 +261,8 @@ def test_logged_out_page_redirects_and_history_api_is_401(client):
 
 def test_script_and_styles_wire_history_undo_and_toast():
     for needle in ("data-dv-hist-toggle", "data-dv-hist-all", "data-dv-undo-pay", "data-dv-banner", "applyHist", "armBanner",
-                   "histState", "body > [data-dv-banner]", "data-dv-undo-form", "status === 409"):
+                   "histState", "body > [data-dv-banner]", "data-dv-undo-form", "status === 409",
+                   '/delete$/.test(form.action)', 'data-dv-row="x'):
         assert needle in JS
     assert JS.index("applyHist();\n        armBanner();") > JS.index("function refresh()")
     for selector in (".p6-hist-t", ".p6-hist li", ".p6-undo-row", ".p6-all", ".p6-hist-note", ".p6-hist-empty", ".dv-group-h",
@@ -275,4 +276,4 @@ def test_script_and_styles_wire_history_undo_and_toast():
 def test_static_asset_version_bumped_for_history_assets():
     from app.config import STATIC_ASSET_VERSION
 
-    assert STATIC_ASSET_VERSION >= "20261202f"
+    assert STATIC_ASSET_VERSION >= "20261206e"

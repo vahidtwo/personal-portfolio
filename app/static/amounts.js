@@ -5,6 +5,7 @@
   var W = window;
   var loaded = null; // page path the DOM was last filled for
   var pending = null;
+  var gen = 0; // bump on each load so an older fetch cannot overwrite a newer fill
 
   function shown() {
     return document.documentElement.dataset.showPortfolio === "1";
@@ -45,6 +46,7 @@
     if (!force && loaded === path) return Promise.resolve(true);
     if (!hasSlots()) return Promise.resolve(false);
     if (pending && !force) return pending;
+    var myGen = ++gen;
     pending = fetch("/api/amounts?path=" + encodeURIComponent(path), {
       credentials: "same-origin",
       cache: "no-store",
@@ -56,12 +58,13 @@
         return r.json();
       })
       .then(function (data) {
+        if (myGen !== gen) return false; // a newer refresh already started
         fill(data.v || {});
         loaded = path;
         return true;
       })
       .catch(function () { return false; })
-      .then(function (ok) { pending = null; return ok; });
+      .then(function (ok) { if (myGen === gen) pending = null; return ok; });
     return pending;
   }
 

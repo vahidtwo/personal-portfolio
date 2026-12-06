@@ -63,7 +63,7 @@
     {% if dv.banner %}
     <div class="p6-toast" role="status" aria-live="polite" data-dv-banner data-dv-banner-debt="{{ dv.banner.id }}">
       <svg class="p6-timer" viewBox="0 0 28 28" aria-hidden="true"><circle cx="14" cy="14" r="11" fill="none" stroke="currentColor" stroke-opacity=".25" stroke-width="2.5"/><circle data-p6-ring cx="14" cy="14" r="11" fill="none" stroke="currentColor" stroke-width="2.5" stroke-dasharray="69.12" stroke-dashoffset="0" transform="rotate(-90 14 14)" stroke-linecap="round"/></svg>
-      <span>یک قسط از «{{ dv.banner.title }}» کم شد. قسط بعدی به ماه بعد رفت.</span>
+      <span>«{{ dv.banner.period_label }}» از «{{ dv.banner.title }}» کم شد. قسط بعدی به ماه بعد رفت.</span>
       <form method="post" action="/profile/debts/{{ dv.banner.id }}/unpaid" data-dv-action style="display:contents">
         <input type="hidden" name="csrf" value="{{ csrf }}">{% if dv.banner.payment_id %}<input type="hidden" name="payment_id" value="{{ dv.banner.payment_id }}">{% endif %}
         <button type="submit" data-dv-banner-undo>بازگرداندن</button>

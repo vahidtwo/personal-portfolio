@@ -125,3 +125,10 @@ def test_cash_left_empty_by_the_page_is_kept_on_save(client, no_network, clock):
     assert amounts_for(client, "/assets")["input-cash_toman"] == format_toman(Decimal(5000))
     client.post("/profile", data={"cash_toman": "", "next": "/assets", "csrf": tok})  # filled page, cleared by the user
     assert amounts_for(client, "/assets")["input-cash_toman"] in ("", "۰")
+
+
+def test_amounts_js_ignores_stale_fills():
+    from pathlib import Path
+    js = (Path(__file__).resolve().parents[1] / "app" / "static" / "amounts.js").read_text(encoding="utf-8")
+    assert "var gen = 0" in js and "myGen !== gen" in js
+

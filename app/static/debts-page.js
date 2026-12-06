@@ -418,6 +418,13 @@
         if (openSheet) { openSheet.hidden = true; scrim.hidden = true; openSheet = null; document.documentElement.classList.remove("dv-locked"); }
         closeMenu();
         if (unpaidId && toastEl && toastEl.getAttribute("data-dv-expense-toast") === unpaidId) clearToast();
+        // Delete already committed: drop the row now so a slow/failed refresh cannot leave a «—» card.
+        if (/\/delete$/.test(form.action)) {
+          var m = form.action.match(/\/(debts|expenses)\/(\d+)\/delete/);
+          var sel = m ? (m[1] === "expenses" ? '[data-dv-row="x' + m[2] + '"]' : '[data-dv-row="' + m[2] + '"]') : null;
+          var delRow = (sel && $(sel)) || (opener && opener.closest && opener.closest("[data-dv-row]"));
+          if (delRow && delRow.parentNode) delRow.parentNode.removeChild(delRow);
+        }
         return refresh().then(function () {
           if (res.conflict) {
             var flash = $('[data-dv-swap="flash"]');

@@ -83,6 +83,13 @@ class UpdateCheckTest {
 
     // ---- «بعداً» with an injected clock ----
 
+    @Test fun rechecksAfterOneHour() {
+        assertEquals(0L, UpdateCheck.delayUntilCheck(t0, null))
+        assertEquals(hour, UpdateCheck.delayUntilCheck(t0, t0))
+        assertEquals(1L, UpdateCheck.delayUntilCheck(t0 + hour - 1, t0))
+        assertEquals(0L, UpdateCheck.delayUntilCheck(t0 + hour, t0))
+    }
+
     @Test fun notifyOnlyForNewerBuild() {
         assertTrue(UpdateCheck.shouldNotify(6, 5, 0, 0, t0))
         assertFalse(UpdateCheck.shouldNotify(5, 5, 0, 0, t0))

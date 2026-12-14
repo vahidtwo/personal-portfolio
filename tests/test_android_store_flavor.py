@@ -54,11 +54,13 @@ def test_update_download_hands_off_to_browser_from_native_screens():
     assert "updateNotifier.onHomeVisible()" in home
     assert "UpdateNotifier" not in (source / "MainActivity.kt").read_text()
     assert "val url = info?.let { UpdateCheck.resolveDownloadUrl(base, it.url, httpHost) }" in notifier
-    assert "onPrimary = { if (openInBrowser(activity, url)) snooze() }" in notifier
+    assert "onPrimary = { if (openInBrowser(url)) snooze() }" in notifier
     assert "Intent(Intent.ACTION_VIEW, Uri.parse(url)).addCategory(Intent.CATEGORY_BROWSABLE)" in notifier
-    assert "if (UpdateCheck.inAppUpdatesEnabled)" in settings
-    assert "UpdateNotifier.openInBrowser(" in settings
-    assert "this@SettingsActivity, NativeSession.BASE + UpdateNotifier.APK_PATH" in settings
+    assert "UpdateNotifier" not in settings
+    assert "main.postDelayed(nextCheck, delay)" in notifier
+    assert 'android:fontFamily="@font/vazirmatn"' in (APP / "src/main/res/layout/update_sheet.xml").read_text()
+    theme = (source / "ui/theme/Theme.kt").read_text()
+    assert "LocalContentColor provides scheme.onBackground" in theme
 
 
 def test_direct_apk_path_unchanged():

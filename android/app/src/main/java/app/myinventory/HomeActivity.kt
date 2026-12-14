@@ -78,6 +78,8 @@ class HomeActivity : AppCompatActivity() {
     private var lastHome: JSONObject? = null
     private var lastSavedAt = 0L
     private var homeLoadedOnline = false
+    private var refreshHomeOnResume = false
+    private var homeRequestId = 0
     private var resumed = false
     private val updateNotifier by lazy { UpdateNotifier(this) }
     private var refreshing = false
@@ -166,11 +168,14 @@ class HomeActivity : AppCompatActivity() {
         else if (NativeSession.signedIn()) {
             SmsReceiver.flushQueued(this)
             PushRegistrar.registerFcmToken(this)
+            if (refreshHomeOnResume && screen == Screen.HOME) fetchHome()
             updateNotifier.onHomeVisible()
         }
+        refreshHomeOnResume = false
     }
 
     override fun onPause() {
+        refreshHomeOnResume = screen == Screen.HOME
         resumed = false
         updateNotifier.hide()
         super.onPause()
@@ -518,10 +523,11 @@ class HomeActivity : AppCompatActivity() {
     }
 
     private fun fetchHome() {
+        val requestId = ++homeRequestId
         thread {
             val r = call { NativeSession.request("GET", "/api/home") }
             main.post {
-                if (screen != Screen.HOME) return@post
+                if (screen != Screen.HOME || requestId != homeRequestId || isFinishing || isDestroyed) return@post
                 when {
                     r == null -> if (lastHome == null) renderHomeError() else renderHome(lastHome!!, lastSavedAt, fromCache = true, offline = true)
                     r.status == 401 -> signOutLocal()

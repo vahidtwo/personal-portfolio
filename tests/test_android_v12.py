@@ -141,3 +141,22 @@ def test_locked_button_has_no_alpha():
     assert "alpha = 0.6f" not in home
     assert "bg(c.surface2, 12); button.setTextColor(c.muted)" in home
     assert "defaultFocusHighlightEnabled = false" in home
+
+
+def test_native_home_reloads_on_return_and_discards_out_of_order_results():
+    home = _read(KT / "HomeActivity.kt")
+    resume = home.split("override fun onResume()", 1)[1].split("override fun onPause()", 1)[0]
+    pause = home.split("override fun onPause()", 1)[1].split("fun canShowUpdateSheet()", 1)[0]
+    fetch = home.split("private fun fetchHome()", 1)[1].split("private fun refreshPrices(", 1)[0]
+    assert "refreshHomeOnResume = screen == Screen.HOME" in pause
+    assert "if (refreshHomeOnResume && screen == Screen.HOME) fetchHome()" in resume
+    assert "val requestId = ++homeRequestId" in fetch
+    assert fetch.index("requestId != homeRequestId") < fetch.index("cache.write(")
+
+
+def test_native_payment_history_can_retry_after_a_failed_request():
+    debts = _read(KT / "DebtsActivity.kt")
+    assert "if (rows == null) PaymentHistory.Failed else PaymentHistory.Ready" in debts
+    assert "PaymentHistory.Failed -> {" in debts
+    assert "TextButton(onClick = { onHistLoad(row.id) }" in debts
+    assert "if (paymentBusy) return" in debts

@@ -144,6 +144,14 @@ object DebtsModel {
         )
     }
 
+    fun paymentFailureMessage(status: Int?, error: String?): String =
+        when {
+            status == null || status >= 500 || status in 200..299 ->
+                "وضعیت پرداخت مشخص نیست. پیش از تلاش دوباره، آن را بررسی کنید."
+            !error.isNullOrBlank() -> error
+            else -> "تغییر وضعیت پرداخت انجام نشد."
+        }
+
     fun debtBody(
         title: String,
         monthlyToman: String,

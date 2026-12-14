@@ -78,6 +78,8 @@ class HomeActivity : AppCompatActivity() {
     private var lastHome: JSONObject? = null
     private var lastSavedAt = 0L
     private var homeLoadedOnline = false
+    private var resumed = false
+    private val updateNotifier by lazy { UpdateNotifier(this) }
     private var refreshing = false
     /** Page a notification tap asked for; opened once signed in (now or after login). */
     private var pendingTarget: String? = null
@@ -158,11 +160,30 @@ class HomeActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        resumed = true
         // A web logout (settings tab) clears the shared cookies: drop the native copy too.
         if (screen == Screen.HOME && !NativeSession.signedIn()) signOutLocal()
         else if (NativeSession.signedIn()) {
             SmsReceiver.flushQueued(this)
             PushRegistrar.registerFcmToken(this)
+            updateNotifier.onHomeVisible()
+        }
+    }
+
+    override fun onPause() {
+        resumed = false
+        updateNotifier.hide()
+        super.onPause()
+    }
+
+    fun canShowUpdateSheet(): Boolean =
+        resumed && !isFinishing && !isDestroyed && screen == Screen.HOME && homeLoadedOnline && NativeSession.signedIn()
+
+    fun setPageHiddenFromAccessibility(hidden: Boolean) {
+        root.importantForAccessibility = if (hidden) {
+            View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+        } else {
+            View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
         }
     }
 
@@ -509,6 +530,7 @@ class HomeActivity : AppCompatActivity() {
                         cache.write(cacheKey(), r.json, now)
                         lastHome = r.json; lastSavedAt = now; homeLoadedOnline = true
                         renderHome(r.json, now, fromCache = false)
+                        updateNotifier.onHomeVisible()
                         Log.i(StartupGate.TAG, "native home fresh +${SystemClock.uptimeMillis() - createdAt}ms")
                     }
                     else -> if (lastHome == null) renderHomeError() else renderHome(lastHome!!, lastSavedAt, fromCache = true, offline = true)
@@ -537,8 +559,10 @@ class HomeActivity : AppCompatActivity() {
     }
 
     private fun signOutLocal() {
+        updateNotifier.hide()
         cache.clear()
         lastHome = null
+        homeLoadedOnline = false
         NativeSession.clearLocal()
         WebPrewarm.stop()
         step = "a"

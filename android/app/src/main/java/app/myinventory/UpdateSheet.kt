@@ -16,42 +16,26 @@ import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.Button
 import android.widget.ImageView
 import android.widget.LinearLayout
-import android.widget.ProgressBar
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatDialog
 import androidx.core.content.ContextCompat
 
-/** The native bottom sheet (states 1-4 of the approved design). Pure view code. */
+/** The native update notice. */
 class UpdateSheet(
-    private val activity: MainActivity,
+    private val activity: HomeActivity,
     private val onPrimary: () -> Unit,
     private val onDismissByUser: () -> Unit,
 ) {
-    enum class Mode { AVAILABLE, DOWNLOADING, READY, FAILED }
-
     private val dialog = AppCompatDialog(activity, R.style.Theme_MyInventory_UpdateSheet)
     private val root: LinearLayout = LayoutInflater.from(activity).inflate(R.layout.update_sheet, null) as LinearLayout
     private val icon: ImageView = root.findViewById(R.id.sheet_icon)
     private val title: TextView = root.findViewById(R.id.sheet_title)
     private val meta: TextView = root.findViewById(R.id.sheet_meta)
     private val notes: LinearLayout = root.findViewById(R.id.sheet_notes)
-    private val chip: TextView = root.findViewById(R.id.sheet_chip)
-    private val progressBlock: View = root.findViewById(R.id.sheet_progress_block)
-    private val progress: ProgressBar = root.findViewById(R.id.sheet_progress)
-    private val percent: TextView = root.findViewById(R.id.sheet_percent)
-    private val mb: TextView = root.findViewById(R.id.sheet_mb)
-    private val body: TextView = root.findViewById(R.id.sheet_body)
-    private val callout: View = root.findViewById(R.id.sheet_callout)
     private val actions: LinearLayout = root.findViewById(R.id.sheet_actions)
     private val primary: Button = root.findViewById(R.id.sheet_primary)
     private val secondary: Button = root.findViewById(R.id.sheet_secondary)
-    private val fine: TextView = root.findViewById(R.id.sheet_fine)
     private val scroll: MaxHeightScrollView = root.findViewById(R.id.sheet_scroll)
-    private var lastQuarter = -1
-    var mode: Mode? = null
-        private set
-
-    val isShowing: Boolean get() = dialog.isShowing
 
     init {
         dialog.setContentView(root)
@@ -99,102 +83,22 @@ class UpdateSheet(
         if (dialog.isShowing) dialog.dismiss()
     }
 
-    fun cancelByUser() = dialog.cancel()
-
-    fun render(
-        newMode: Mode,
-        info: UpdateCheck.Info,
-        installedCode: Long,
-        needsInstallPermission: Boolean,
-    ) {
-        val changed = newMode != mode
-        mode = newMode
-        val version = UpdateCheck.fa(info.versionCode.toString())
+    fun render(info: UpdateCheck.Info, installedName: String) {
+        val version = UpdateCheck.fa(info.versionName).replace('.', '٫')
         val sep = activity.getString(R.string.update_sep)
-        val size = UpdateCheck.sizeAbout(info.sizeBytes)
-        notes.visibility = View.GONE
-        chip.visibility = View.GONE
-        progressBlock.visibility = View.GONE
-        body.visibility = View.GONE
-        callout.visibility = View.GONE
-        fine.visibility = View.GONE
-        primary.visibility = View.VISIBLE
-        primary.contentDescription = null
-        root.accessibilityDelegate = null
-        when (newMode) {
-            Mode.AVAILABLE -> {
-                setIcon(R.mipmap.ic_launcher, 0)
-                title.setText(R.string.update_available_title)
-                meta.text = listOfNotNull(
-                    activity.getString(R.string.update_version, version),
-                    size,
-                    activity.getString(R.string.update_you_have, UpdateCheck.fa(installedCode.toString())),
-                ).joinToString(sep)
-                fillNotes(info.notes)
-                primary.text = withIcon(activity.getString(R.string.update_available_action), R.drawable.ic_update_download)
-                primary.contentDescription = activity.getString(R.string.update_available_action_cd, version)
-                secondary.setText(R.string.update_later)
-                fine.visibility = View.VISIBLE
-            }
-            Mode.DOWNLOADING -> {
-                setIcon(R.mipmap.ic_launcher, 0)
-                title.text = activity.getString(R.string.update_downloading_title, version)
-                meta.setText(R.string.update_downloading_meta)
-                progressBlock.visibility = View.VISIBLE
-                if (changed) { lastQuarter = -1; setProgress(0, info.sizeBytes ?: 0) }
-                primary.visibility = View.GONE
-                secondary.text = withIcon(activity.getString(R.string.update_cancel), R.drawable.ic_update_close)
-                secondary.contentDescription = activity.getString(R.string.update_cancel)
-            }
-            Mode.READY -> {
-                setIcon(R.drawable.ic_update_check, R.drawable.update_tile_ok)
-                title.setText(R.string.update_ready_title)
-                meta.text = activity.getString(R.string.update_ready_meta, version)
-                chip.visibility = View.VISIBLE
-                body.setText(R.string.update_ready_body)
-                body.visibility = View.VISIBLE
-                callout.visibility = if (needsInstallPermission) View.VISIBLE else View.GONE
-                primary.setText(R.string.update_install)
-                secondary.setText(R.string.update_later)
-                if (changed) root.announceForAccessibility(activity.getString(R.string.update_announce_ready))
-            }
-            Mode.FAILED -> {
-                setIcon(R.drawable.ic_update_warning, R.drawable.update_tile_bad)
-                title.setText(R.string.update_failed_title)
-                meta.text = listOfNotNull(activity.getString(R.string.update_version, version), size).joinToString(sep)
-                body.setText(R.string.update_failed_body)
-                body.visibility = View.VISIBLE
-                primary.setText(R.string.update_retry)
-                secondary.setText(R.string.update_later)
-                if (changed) root.announceForAccessibility(activity.getString(R.string.update_announce_failed))
-            }
-        }
-        if (newMode != Mode.DOWNLOADING) secondary.contentDescription = null
-        // failed = alertdialog semantics; the title is the pane's accessible name
+        icon.setImageResource(R.mipmap.ic_launcher)
+        title.setText(R.string.update_available_title)
+        meta.text = listOfNotNull(
+            activity.getString(R.string.update_version, version),
+            UpdateCheck.sizeAbout(info.sizeBytes),
+            activity.getString(R.string.update_you_have, UpdateCheck.fa(installedName).replace('.', '٫')),
+        ).joinToString(sep)
+        fillNotes(info.notes)
+        primary.text = withIcon(activity.getString(R.string.update_available_action), R.drawable.ic_update_download)
+        primary.contentDescription = activity.getString(R.string.update_available_action_cd, version)
+        secondary.setText(R.string.update_later)
         if (Build.VERSION.SDK_INT >= 28) dialog.window?.decorView?.accessibilityPaneTitle = title.text
         dialog.setTitle(title.text)
-        if (changed && dialog.isShowing) focusTitle()
-    }
-
-    fun setProgress(done: Long, total: Long) {
-        val value = UpdateCheck.percentValue(done, total)
-        progress.progress = value
-        percent.text = UpdateCheck.percent(done, total)
-        mb.text = UpdateCheck.progressMb(done, total)
-        val label = activity.getString(R.string.update_progress_cd, UpdateCheck.fa(value.toString()))
-        progress.contentDescription = label
-        if (Build.VERSION.SDK_INT >= 30) progress.stateDescription = label
-        val quarter = value / 25
-        if (quarter != lastQuarter) { // announce at 25% steps, not every tick
-            lastQuarter = quarter
-            if (value > 0) progress.announceForAccessibility(label)
-        }
-    }
-
-    private fun setIcon(res: Int, tile: Int) {
-        icon.setImageResource(res)
-        if (tile != 0) icon.setBackgroundResource(tile) else icon.background = null
-        icon.scaleType = if (tile != 0) ImageView.ScaleType.CENTER else ImageView.ScaleType.FIT_CENTER
     }
 
     private fun fillNotes(items: List<String>) {
@@ -255,7 +159,7 @@ class UpdateSheet(
                     val dy = e.rawY - startY
                     dragging = false
                     if (e.actionMasked == MotionEvent.ACTION_UP && dy > dp(80)) {
-                        dialog.cancel() // swipe down = «بعداً» / «لغو»
+                        dialog.cancel() // swipe down counts as «بعداً»
                     } else {
                         root.animate().translationY(0f).setDuration(120).start()
                     }

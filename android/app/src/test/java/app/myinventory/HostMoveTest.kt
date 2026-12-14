@@ -152,9 +152,7 @@ class HostMoveTest {
     @Test fun updaterWorksOnBothHosts() {
         for (base in listOf(old, new)) {
             assertEquals("$base/download/my-inventory.apk", UpdateCheck.resolveDownloadUrl(base, "/download/my-inventory.apk"))
-            assertTrue(UpdateCheck.isEligiblePage("$base/dashboard", base))
         }
         assertNull(UpdateCheck.resolveDownloadUrl(new, "https://portfolio.vahidtwo.ir/download/my-inventory.apk"))
-        assertFalse(UpdateCheck.isEligiblePage("$old/dashboard", new))
     }
 }

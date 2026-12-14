@@ -1,4 +1,4 @@
-"""Store flavor (Iranian app store): no in-app installer; direct flavor unchanged."""
+"""Both flavors lack an installer. Only the direct flavor offers browser downloads."""
 import glob
 import re
 import xml.etree.ElementTree as ET
@@ -27,35 +27,38 @@ def _providers(root):
     return {e.get(A + "authorities") for e in root.iter("provider")}
 
 
-def test_store_merged_manifest_has_no_installer():
-    m = _merged("storeRelease")
-    assert m.get("package") == "app.myinventory"
-    assert INSTALL not in _perms(m)
-    assert "android.permission.RECEIVE_SMS" in _perms(m)
-    assert "app.myinventory.updates" not in _providers(m)
+@pytest.mark.parametrize("variant", ["storeRelease", "directRelease", "directQa"])
+def test_merged_manifest_has_no_installer(variant):
+    manifest = _merged(variant)
+    assert manifest.get("package") == "app.myinventory"
+    assert {"android.permission.RECEIVE_SMS", "android.permission.INTERNET"} <= _perms(manifest)
+    assert INSTALL not in _perms(manifest)
+    assert "app.myinventory.updates" not in _providers(manifest)
 
 
-@pytest.mark.parametrize("variant", ["directRelease", "directQa"])
-def test_direct_merged_manifest_unchanged(variant):
-    m = _merged(variant)
-    assert m.get("package") == "app.myinventory"
-    assert {INSTALL, "android.permission.RECEIVE_SMS", "android.permission.INTERNET"} <= _perms(m)
-    assert "app.myinventory.updates" in _providers(m)
-
-
-def test_flavors_declared_and_store_manifest_removes_installer():
+def test_flavors_declared_and_main_manifest_has_no_installer():
     gradle = (APP / "build.gradle.kts").read_text()
     assert re.search(r'create\("direct"\)\s*\{[^}]*isDefault = true[^}]*IN_APP_UPDATES", "true"', gradle)
     assert re.search(r'create\("store"\)\s*\{[^}]*IN_APP_UPDATES", "false"', gradle)
     assert 'applicationIdSuffix' not in gradle and 'versionNameSuffix' not in gradle
-    store = (APP / "src/store/AndroidManifest.xml").read_text()
-    assert INSTALL in store and 'tools:node="remove"' in store
+    manifest = ET.parse(APP / "src/main/AndroidManifest.xml").getroot()
+    assert INSTALL not in _perms(manifest)
+    assert "${applicationId}.updates" not in _providers(manifest)
 
 
-def test_update_flow_gated_on_flavor():
-    src = (APP / "src/main/java/app/myinventory/UpdateNotifier.kt").read_text()
-    assert src.count("if (!UpdateCheck.inAppUpdatesEnabled) return") == 3
-    assert "BuildConfig.IN_APP_UPDATES" in (APP / "src/main/java/app/myinventory/UpdateCheck.kt").read_text()
+def test_update_download_hands_off_to_browser_from_native_screens():
+    source = APP / "src/main/java/app/myinventory"
+    notifier = (source / "UpdateNotifier.kt").read_text()
+    home = (source / "HomeActivity.kt").read_text()
+    settings = (source / "SettingsActivity.kt").read_text()
+    assert "updateNotifier.onHomeVisible()" in home
+    assert "UpdateNotifier" not in (source / "MainActivity.kt").read_text()
+    assert "val url = info?.let { UpdateCheck.resolveDownloadUrl(base, it.url, httpHost) }" in notifier
+    assert "onPrimary = { if (openInBrowser(activity, url)) snooze() }" in notifier
+    assert "Intent(Intent.ACTION_VIEW, Uri.parse(url)).addCategory(Intent.CATEGORY_BROWSABLE)" in notifier
+    assert "if (UpdateCheck.inAppUpdatesEnabled)" in settings
+    assert "UpdateNotifier.openInBrowser(" in settings
+    assert "this@SettingsActivity, NativeSession.BASE + UpdateNotifier.APK_PATH" in settings
 
 
 def test_direct_apk_path_unchanged():

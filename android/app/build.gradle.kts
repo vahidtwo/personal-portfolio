@@ -54,9 +54,8 @@ android {
         compose = true
     }
 
-    // direct: the APK served from app/static/my-inventory.apk, with in-app updates.
-    // store: Iranian app store build; the store delivers updates, so no in-app update
-    // check/download/install and no REQUEST_INSTALL_PACKAGES (see src/store/AndroidManifest.xml).
+    // direct: the APK served from app/static/my-inventory.apk, with browser download links.
+    // store: Iranian app store build; updates come from the store.
     flavorDimensions += "dist"
     productFlavors {
         create("direct") {

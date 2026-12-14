@@ -113,6 +113,7 @@ def test_welcome_heading_does_not_orphan_last_word_and_update_sheet_copy_keeps_i
     assert "ثبت\u00a0کنیم؟" in sms
 
 
-def test_update_notice_is_dashboard_only_in_the_app_source():
-    src = (ROOT / "android/app/src/main/java/app/myinventory/UpdateCheck.kt").read_text(encoding="utf-8")
-    assert 'path == "/dashboard"' in src and '"/profile"' not in src
+def test_update_notice_is_gated_to_signed_in_native_home():
+    src = (ROOT / "android/app/src/main/java/app/myinventory/HomeActivity.kt").read_text(encoding="utf-8")
+    gate = src.split("fun canShowUpdateSheet()")[1].split("fun setPageHiddenFromAccessibility")[0]
+    assert "screen == Screen.HOME" in gate and "homeLoadedOnline" in gate and "NativeSession.signedIn()" in gate

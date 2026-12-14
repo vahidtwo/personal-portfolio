@@ -390,7 +390,6 @@ class MainActivity : AppCompatActivity() {
 
     /** Launcher shortcut «تنظیمات اتصال»: open setup with the address box already open. */
     private fun openAdvancedSetup() {
-        UpdateNotifier.hideQuietly()
         errorPending = false
         showLoading(false)
         web.stopLoading()
@@ -401,26 +400,6 @@ class MainActivity : AppCompatActivity() {
         super.onResume()
         showSmsLoginPromptIfNeeded()
         SmsReceiver.flushQueued(this)
-        UpdateNotifier.onResume(this)
-    }
-
-    override fun onDestroy() {
-        UpdateNotifier.hideQuietly()
-        super.onDestroy()
-    }
-
-    /** The update sheet may only cover a fully loaded, logged-in site page. */
-    fun canShowUpdateSheet(): Boolean =
-        !isFinishing && !isDestroyed && loading.visibility != View.VISIBLE && !errorPending &&
-            UpdateCheck.isEligiblePage(web.url, savedBaseUrl())
-
-    /** Keeps TalkBack inside the update sheet while it is open. */
-    fun setPageHiddenFromAccessibility(hidden: Boolean) {
-        web.importantForAccessibility = if (hidden) {
-            View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
-        } else {
-            View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
-        }
     }
 
     override fun onPause() {
@@ -489,7 +468,6 @@ class MainActivity : AppCompatActivity() {
             errorPending = false
             showLoading(false)
             startup.firstPaint(SystemClock.uptimeMillis(), url)
-            UpdateNotifier.hideQuietly()
             return
         }
         if (errorPending) return // the error screen is on its way
@@ -503,7 +481,6 @@ class MainActivity : AppCompatActivity() {
             }
             PushRegistrar.registerFcmToken(this@MainActivity)
         }
-        UpdateNotifier.onPageLoaded(this@MainActivity, url, savedBaseUrl())
     }
 
     /** Decide a held main-frame error: served page = ignore and [onServed]; else the error screen. */
@@ -522,7 +499,6 @@ class MainActivity : AppCompatActivity() {
 
     private fun showConnectionError(failedUrl: String?) {
         if (readingOldPrivacy) { finishMove(null); return } // old host unreachable: move anyway, hidden
-        UpdateNotifier.hideQuietly()
         if (failedUrl != null && failedUrl.startsWith("https://")) lastFailedUrl = failedUrl
         errorPending = true
         showLoading(true)

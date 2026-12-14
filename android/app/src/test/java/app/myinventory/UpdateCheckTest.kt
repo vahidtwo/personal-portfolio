@@ -8,43 +8,29 @@ import org.junit.Test
 
 class UpdateCheckTest {
     private val base = "https://portfolio.vahidtwo.ir"
-    private val sha = "a".repeat(64)
     private val hour = 60L * 60 * 1000
     private val t0 = 1_760_000_000_000L
 
     @Test fun parsesServerResponse() {
         val info = UpdateCheck.parse(
-            """{"versionCode":6,"versionName":"6.0","url":"/download/my-inventory.apk","sha256":"$sha",
+            """{"versionCode":6,"versionName":"6.0","url":"/download/my-inventory.apk","sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
                "size_bytes":3287333,"cert_sha256":"${"B".repeat(64)}","notes":["یک","دو"],"min_required":0}""",
         )!!
         assertEquals(6L, info.versionCode)
         assertEquals("6.0", info.versionName)
         assertEquals("/download/my-inventory.apk", info.url)
-        assertEquals(sha, info.sha256)
         assertEquals(3287333L, info.sizeBytes)
-        assertEquals("b".repeat(64), info.certSha256)
         assertEquals(listOf("یک", "دو"), info.notes)
-        assertEquals(0L, info.minRequired)
     }
 
     @Test fun missingOptionalFieldsAreOk() {
         val info = UpdateCheck.parse("""{"versionCode":6,"versionName":"6.0","url":"/a.apk"}""")!!
         assertEquals(emptyList<String>(), info.notes)
-        assertNull(info.sha256)
         assertNull(info.sizeBytes)
-        assertEquals(0L, info.minRequired)
     }
 
     @Test fun atMostFourNotes() =
         assertEquals(4, UpdateCheck.parse("""{"versionCode":6,"versionName":"6","url":"/a","notes":["1","2","3","4","5"]}""")!!.notes.size)
-
-    @Test fun minRequiredIsParsedButOptional() {
-        assertEquals(4L, UpdateCheck.parse("""{"versionCode":6,"versionName":"6.0","url":"/a.apk","min_required":4}""")!!.minRequired)
-        assertEquals(0L, UpdateCheck.parse("""{"versionCode":6,"versionName":"6.0","url":"/a.apk","min_required":"x"}""")!!.minRequired)
-    }
-
-    @Test fun badShaIsDropped() =
-        assertNull(UpdateCheck.parse("""{"versionCode":6,"versionName":"6","url":"/a","sha256":"xyz"}""")!!.sha256)
 
     @Test fun brokenOrWrongTypesAreIgnored() {
         for (body in listOf(
@@ -121,30 +107,12 @@ class UpdateCheckTest {
         assertFalse(UpdateCheck.shouldNotify(info.versionCode, 5, 6, t0, t0 + hour))
     }
 
-    // ---- where the notice may appear ----
-
-    @Test fun eligiblePages() {
-        assertTrue(UpdateCheck.isEligiblePage("$base/dashboard", base))
-        assertTrue(UpdateCheck.isEligiblePage("$base/dashboard/", base))
-        assertTrue(UpdateCheck.isEligiblePage("$base/dashboard?tab=daily", base))
-        for (page in listOf(
-            "$base/profile", "$base/profile?tab=debts", "$base/assets", "$base/spends", "$base/dashboard/x",
-            "$base/auth", "$base/auth?back=1", "$base/logout", "$base/dashboardx",
-            "$base/", base, "$base/login", "$base/login?next=/", "$base/register",
-            "file:///android_asset/www/setup.html", "file:///android_asset/www/setup.html?error=connect",
-            "https://evil.example/dashboard", "http://portfolio.vahidtwo.ir/dashboard", null,
-        )) assertFalse(page.toString(), UpdateCheck.isEligiblePage(page, base))
-        assertFalse(UpdateCheck.isEligiblePage("$base/dashboard", null))
-    }
-
     // ---- Persian formatting ----
 
     @Test fun persianFormatting() {
         assertEquals("حدود ۳ مگابایت", UpdateCheck.sizeAbout(3_287_333))
         assertEquals("حدود ۱ مگابایت", UpdateCheck.sizeAbout(100_000))
         assertNull(UpdateCheck.sizeAbout(null))
-        assertEquals("۶۲٪", UpdateCheck.percent(62, 100))
-        assertEquals("۱٫۹ از ۳٫۱ مگابایت", UpdateCheck.progressMb(1_992_294, 3_250_586))
         assertEquals("۵", UpdateCheck.fa("5"))
     }
 }

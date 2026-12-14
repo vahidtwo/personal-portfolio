@@ -17,12 +17,8 @@ object UpdateCheck {
         val versionCode: Long,
         val versionName: String,
         val url: String,
-        val sha256: String?,
         val sizeBytes: Long?,
-        val certSha256: String?,
         val notes: List<String>,
-        /** Parsed but deliberately ignored: forced updates are not approved. */
-        val minRequired: Long = 0,
     )
 
     private fun asLong(v: Any?): Long? = when (v) {
@@ -30,9 +26,6 @@ object UpdateCheck {
         is Long -> v
         else -> null
     }
-
-    private fun hex64(v: Any?): String? =
-        (v as? String)?.lowercase(Locale.ROOT)?.takeIf { Regex("[0-9a-f]{64}").matches(it) }
 
     /** Parses /api/app-version. Anything malformed or of the wrong type -> null. */
     fun parse(body: String?): Info? = runCatching {
@@ -50,11 +43,8 @@ object UpdateCheck {
             versionCode = versionCode,
             versionName = name,
             url = url,
-            sha256 = hex64(obj.opt("sha256")),
             sizeBytes = asLong(obj.opt("size_bytes"))?.takeIf { it > 0 },
-            certSha256 = hex64(obj.opt("cert_sha256")),
             notes = notes,
-            minRequired = asLong(obj.opt("min_required")) ?: 0L,
         )
     }.getOrNull()
 
@@ -106,21 +96,6 @@ object UpdateCheck {
         return elapsed < 0 || elapsed >= SNOOZE_MS
     }
 
-    /**
-     * The notice may only appear on the dashboard (/dashboard, any query): https on the saved
-     * host. Every other page (landing, auth, profile, assets, spends...) and the local file
-     * pages (setup, loading, error, advanced) never qualify.
-     */
-    fun isEligiblePage(pageUrl: String?, savedBase: String?): Boolean = runCatching {
-        if (pageUrl == null || savedBase == null) return false
-        val page = URI(pageUrl)
-        val base = URI(savedBase)
-        if (!page.scheme.equals("https", ignoreCase = true)) return false
-        if (!page.host.equals(base.host, ignoreCase = true)) return false
-        val path = (page.path ?: "").trimEnd('/')
-        path == "/dashboard"
-    }.getOrNull() ?: false
-
     // ---- Persian formatting («٫» decimal, «٪», Persian digits) ----
 
     fun fa(text: String): String = buildString {
@@ -132,18 +107,5 @@ object UpdateCheck {
         if (sizeBytes == null || sizeBytes <= 0) return null
         val mb = maxOf(1L, Math.round(sizeBytes / (1024.0 * 1024.0)))
         return "حدود ${fa(mb.toString())} مگابایت"
-    }
-
-    /** «۶۲٪» */
-    fun percent(done: Long, total: Long): String =
-        fa(percentValue(done, total).toString()) + "٪"
-
-    fun percentValue(done: Long, total: Long): Int =
-        if (total <= 0) 0 else ((done * 100) / total).toInt().coerceIn(0, 100)
-
-    /** «۱٫۹ از ۳٫۱ مگابایت» */
-    fun progressMb(done: Long, total: Long): String {
-        fun mb(v: Long) = fa(String.format(Locale.ROOT, "%.1f", v / (1024.0 * 1024.0)))
-        return if (total > 0) "${mb(done)} از ${mb(total)} مگابایت" else "${mb(done)} مگابایت"
     }
 }

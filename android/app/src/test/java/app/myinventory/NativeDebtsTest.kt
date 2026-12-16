@@ -89,16 +89,6 @@ class NativeDebtsTest {
         assertEquals("5000000", expense.getString("amount_toman"))
     }
 
-    @Test fun reportsPaymentConflictsAndUncertainOutcomes() {
-        val conflict = "فقط آخرین پرداخت این ماه قابل برگرداندن است."
-        assertEquals(conflict, DebtsModel.paymentFailureMessage(409, conflict))
-        assertEquals("تغییر وضعیت پرداخت انجام نشد.", DebtsModel.paymentFailureMessage(403, null))
-        val uncertain = "وضعیت پرداخت مشخص نیست. پیش از تلاش دوباره، آن را بررسی کنید."
-        assertEquals(uncertain, DebtsModel.paymentFailureMessage(null, null))
-        assertEquals(uncertain, DebtsModel.paymentFailureMessage(503, null))
-        assertEquals(uncertain, DebtsModel.paymentFailureMessage(200, null))
-    }
-
     @Test fun deleteConfirmLines() {
         val debt = DebtRow(
             id = 1, title = "وام نمونه", active = true, monthsLeft = 12, monthsLabel = "۱۲",

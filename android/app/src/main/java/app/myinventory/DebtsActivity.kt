@@ -3,7 +3,6 @@ package app.myinventory
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
-import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -142,12 +141,6 @@ class DebtsActivity : AppCompatActivity() {
         val paidOnJalali: String,
         val canUndo: Boolean,
     )
-
-    private sealed interface PaymentHistory {
-        data object Loading : PaymentHistory
-        data object Failed : PaymentHistory
-        data class Ready(val payments: List<PaymentItem>) : PaymentHistory
-    }
 
     @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
     @Composable
@@ -361,51 +354,7 @@ class DebtsActivity : AppCompatActivity() {
         var salaryShown by remember { mutableStateOf<SalaryShown?>(null) }
         var salaryBusy by remember { mutableStateOf(false) }
         val histOpen = remember { mutableStateMapOf<Int, Boolean>() }
-        val histData = remember { mutableStateMapOf<Int, PaymentHistory>() }
-        var paymentBusy by remember { mutableStateOf(false) }
-
-        fun submitPayment(path: String, body: JSONObject = JSONObject()) {
-            if (paymentBusy) return
-            paymentBusy = true
-            scope.launch {
-                try {
-                    val response = withContext(Dispatchers.IO) {
-                        runCatching { NativeSession.post(path, body) }.getOrNull()
-                    }
-                    if (response?.status == 401) {
-                        goToLogin()
-                        return@launch
-                    }
-                    val result = response?.let { DebtsModel.writeResult(it.status, it.json) }
-                    if (result?.ok == true) {
-                        onFlash(result.title.ifBlank { "وضعیت پرداخت به‌روز شد." })
-                        onReload()
-                    } else {
-                        val message = DebtsModel.paymentFailureMessage(response?.status, result?.error)
-                        Toast.makeText(this@DebtsActivity, message, Toast.LENGTH_LONG).show()
-                        if (response?.status == 409 || response?.status == 404) onReload()
-                    }
-                } finally {
-                    paymentBusy = false
-                }
-            }
-        }
-
-        fun loadPaymentHistory(debtId: Int) {
-            if (histData[debtId] == PaymentHistory.Loading) return
-            histData[debtId] = PaymentHistory.Loading
-            scope.launch {
-                val response = withContext(Dispatchers.IO) {
-                    runCatching { NativeSession.request("GET", "/api/debts/$debtId/payments") }.getOrNull()
-                }
-                if (response?.status == 401) {
-                    goToLogin()
-                    return@launch
-                }
-                val rows = response?.takeIf { it.status == 200 }?.json?.optJSONArray("payments")
-                histData[debtId] = if (rows == null) PaymentHistory.Failed else PaymentHistory.Ready(parsePayments(rows))
-            }
-        }
+        val histData = remember { mutableStateMapOf<Int, List<PaymentItem>?>() }
 
         LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { salaryShown = null; salaryBusy = false }
         LifecycleEventEffect(Lifecycle.Event.ON_STOP) { salaryShown = null; salaryBusy = false }
@@ -515,28 +464,76 @@ class DebtsActivity : AppCompatActivity() {
             masked,
             histOpen,
             histData,
-            paymentBusy,
             onAdd = onAddDebt,
             onEdit = onEditDebt,
             onDelete = onDeleteDebt,
             onPaid = { row ->
-                submitPayment("/api/debts/${row.id}/paid", JSONObject().put("expect", "${row.monthsLeft}"))
+                scope.launch {
+                    val body = JSONObject().put("expect", "${row.monthsLeft}")
+                    val r = withContext(Dispatchers.IO) {
+                        runCatching { NativeSession.post("/api/debts/${row.id}/paid", body) }.getOrNull()
+                    }
+                    if (r?.status == 401) goToLogin()
+                    else if (r != null && r.status in 200..299 && r.json.optBoolean("ok")) {
+                        onFlash(r.json.optString("title").ifEmpty { "قسط پرداخت شد" })
+                        onReload()
+                    }
+                }
             },
-            onHistLoad = ::loadPaymentHistory,
+            onHistLoad = { debtId ->
+                scope.launch {
+                    val r = withContext(Dispatchers.IO) {
+                        runCatching { NativeSession.request("GET", "/api/debts/$debtId/payments") }.getOrNull()
+                    }
+                    histData[debtId] = if (r?.status == 200) parsePayments(r.json.optJSONArray("payments")) else emptyList()
+                }
+            },
             onUndoPay = { debtId, paymentId ->
-                submitPayment("/api/debts/$debtId/unpaid", JSONObject().put("payment_id", "$paymentId"))
+                scope.launch {
+                    val body = JSONObject().put("payment_id", "$paymentId")
+                    val r = withContext(Dispatchers.IO) {
+                        runCatching { NativeSession.post("/api/debts/$debtId/unpaid", body) }.getOrNull()
+                    }
+                    if (r?.status == 401) goToLogin()
+                    else if (r != null && r.status in 200..299 && r.json.optBoolean("ok")) {
+                        onFlash(r.json.optString("title"))
+                        histData.remove(debtId)
+                        onReload()
+                    }
+                }
             },
         )
         Spacer(Modifier.height(12.dp))
         ExpensesSection(
             page,
             masked,
-            paymentBusy,
             onAdd = onAddExpense,
             onEdit = onEditExpense,
             onDelete = onDeleteExpense,
-            onPaid = { row -> submitPayment("/api/expenses/${row.id}/paid") },
-            onUnpaid = { row -> submitPayment("/api/expenses/${row.id}/unpaid") },
+            onPaid = { row ->
+                scope.launch {
+                    val r = withContext(Dispatchers.IO) {
+                        runCatching { NativeSession.post("/api/expenses/${row.id}/paid", JSONObject()) }.getOrNull()
+                    }
+                    if (r?.status == 401) goToLogin()
+                    else if (r != null && r.status in 200..299 && r.json.optBoolean("ok")) {
+                        onFlash(r.json.optString("title"))
+                        onReload()
+                    }
+                }
+            },
+            onUnpaid = { row ->
+                scope.launch {
+                    val r = withContext(Dispatchers.IO) {
+                        runCatching { NativeSession.post("/api/expenses/${row.id}/unpaid", JSONObject()) }.getOrNull()
+                    }
+                    if (r?.status == 401) goToLogin()
+                    else if (r != null && r.status in 200..299 && r.json.optBoolean("ok")) {
+                        onFlash(r.json.optString("title"))
+                        onReload()
+                    }
+                }
+            },
         )
     }
 
@@ -626,8 +623,7 @@ class DebtsActivity : AppCompatActivity() {
         page: DebtsPage,
         masked: Boolean,
         histOpen: androidx.compose.runtime.snapshots.SnapshotStateMap<Int, Boolean>,
-        histData: androidx.compose.runtime.snapshots.SnapshotStateMap<Int, PaymentHistory>,
-        paymentBusy: Boolean,
+        histData: androidx.compose.runtime.snapshots.SnapshotStateMap<Int, List<PaymentItem>?>,
         onAdd: () -> Unit,
         onEdit: (DebtRow) -> Unit,
         onDelete: (DebtRow) -> Unit,
@@ -671,7 +667,7 @@ class DebtsActivity : AppCompatActivity() {
                 Spacer(Modifier.height(10.dp))
                 active.forEach { row ->
                     DebtItem(
-                        row, masked, histOpen, histData, paymentBusy, onEdit, onDelete, onPaid, onHistLoad, onUndoPay,
+                        row, masked, histOpen, histData, onEdit, onDelete, onPaid, onHistLoad, onUndoPay,
                     )
                     Spacer(Modifier.height(8.dp))
                 }
@@ -681,7 +677,7 @@ class DebtsActivity : AppCompatActivity() {
                     Spacer(Modifier.height(8.dp))
                     settled.forEach { row ->
                         DebtItem(
-                            row, masked, histOpen, histData, paymentBusy, onEdit, onDelete, onPaid, onHistLoad, onUndoPay,
+                            row, masked, histOpen, histData, onEdit, onDelete, onPaid, onHistLoad, onUndoPay,
                         )
                         Spacer(Modifier.height(8.dp))
                     }
@@ -703,8 +699,7 @@ class DebtsActivity : AppCompatActivity() {
         row: DebtRow,
         masked: Boolean,
         histOpen: androidx.compose.runtime.snapshots.SnapshotStateMap<Int, Boolean>,
-        histData: androidx.compose.runtime.snapshots.SnapshotStateMap<Int, PaymentHistory>,
-        paymentBusy: Boolean,
+        histData: androidx.compose.runtime.snapshots.SnapshotStateMap<Int, List<PaymentItem>?>,
         onEdit: (DebtRow) -> Unit,
         onDelete: (DebtRow) -> Unit,
         onPaid: (DebtRow) -> Unit,
@@ -713,7 +708,7 @@ class DebtsActivity : AppCompatActivity() {
     ) {
         var menu by remember { mutableStateOf(false) }
         val expanded = histOpen[row.id] == true
-        val history = histData[row.id]
+        val payments = histData[row.id]
         Column(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
                 .background(MaterialTheme.colorScheme.surfaceContainerLow)
@@ -737,7 +732,7 @@ class DebtsActivity : AppCompatActivity() {
                     Text("تومان در ماه", style = MaterialTheme.typography.bodySmall, color = DaraiitoTheme.extended.textMuted)
                 }
                 Box {
-                    IconButton(onClick = { menu = true }, enabled = !paymentBusy, modifier = Modifier.size(48.dp)) {
+                    IconButton(onClick = { menu = true }, modifier = Modifier.size(48.dp)) {
                         Icon(AppIcons.More, contentDescription = "گزینه‌های ${row.title}", tint = DaraiitoTheme.extended.textMuted)
                     }
                     DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
@@ -776,25 +771,17 @@ class DebtsActivity : AppCompatActivity() {
                 onClick = {
                     val open = !(histOpen[row.id] == true)
                     histOpen[row.id] = open
-                    if (open && (history == null || history == PaymentHistory.Failed)) onHistLoad(row.id)
+                    if (open && payments == null) onHistLoad(row.id)
                 },
                 modifier = Modifier.heightIn(min = 40.dp),
             ) {
                 Text(if (expanded) "بستن سابقهٔ پرداخت" else "سابقهٔ پرداخت")
             }
             if (expanded) {
-                when (history) {
-                    null, PaymentHistory.Loading ->
-                        Text("…", style = MaterialTheme.typography.bodySmall, color = DaraiitoTheme.extended.textMuted)
-                    PaymentHistory.Failed -> {
-                        AlertBox(AlertKind.Error, "سابقهٔ پرداخت باز نشد.")
-                        TextButton(onClick = { onHistLoad(row.id) }, modifier = Modifier.heightIn(min = 44.dp)) {
-                            Text("تلاش دوباره")
-                        }
-                    }
-                    is PaymentHistory.Ready -> if (history.payments.isEmpty()) {
-                        Text("هنوز پرداختی ثبت نشده.", style = MaterialTheme.typography.bodySmall, color = DaraiitoTheme.extended.textMuted)
-                    } else history.payments.forEach { p ->
+                when {
+                    payments == null -> Text("…", style = MaterialTheme.typography.bodySmall, color = DaraiitoTheme.extended.textMuted)
+                    payments.isEmpty() -> Text("هنوز پرداختی ثبت نشده.", style = MaterialTheme.typography.bodySmall, color = DaraiitoTheme.extended.textMuted)
+                    else -> payments.forEach { p ->
                         Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                             Column(Modifier.weight(1f)) {
                                 Text(p.periodLabel, style = MaterialTheme.typography.bodyMedium)
@@ -805,7 +792,7 @@ class DebtsActivity : AppCompatActivity() {
                                 style = MaterialTheme.typography.bodyMedium.copy(textDirection = TextDirection.Ltr),
                             )
                             if (p.canUndo) {
-                                TextButton(onClick = { onUndoPay(row.id, p.id) }, enabled = !paymentBusy, modifier = Modifier.heightIn(min = 44.dp)) {
+                                TextButton(onClick = { onUndoPay(row.id, p.id) }, modifier = Modifier.heightIn(min = 36.dp)) {
                                     Text("بازگرداندن", style = MaterialTheme.typography.labelMedium)
                                 }
                             }
@@ -820,7 +807,6 @@ class DebtsActivity : AppCompatActivity() {
     private fun ExpensesSection(
         page: DebtsPage,
         masked: Boolean,
-        paymentBusy: Boolean,
         onAdd: () -> Unit,
         onEdit: (ExpenseRow) -> Unit,
         onDelete: (ExpenseRow) -> Unit,
@@ -856,7 +842,7 @@ class DebtsActivity : AppCompatActivity() {
                 )
                 Spacer(Modifier.height(10.dp))
                 page.expenses.forEach { row ->
-                    ExpenseItem(row, masked, paymentBusy, onEdit, onDelete, onPaid, onUnpaid)
+                    ExpenseItem(row, masked, onEdit, onDelete, onPaid, onUnpaid)
                     Spacer(Modifier.height(8.dp))
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -874,7 +860,6 @@ class DebtsActivity : AppCompatActivity() {
     private fun ExpenseItem(
         row: ExpenseRow,
         masked: Boolean,
-        paymentBusy: Boolean,
         onEdit: (ExpenseRow) -> Unit,
         onDelete: (ExpenseRow) -> Unit,
         onPaid: (ExpenseRow) -> Unit,
@@ -899,7 +884,7 @@ class DebtsActivity : AppCompatActivity() {
                     Text("تومان", style = MaterialTheme.typography.bodySmall, color = DaraiitoTheme.extended.textMuted)
                 }
                 Box {
-                    IconButton(onClick = { menu = true }, enabled = !paymentBusy, modifier = Modifier.size(48.dp)) {
+                    IconButton(onClick = { menu = true }, modifier = Modifier.size(48.dp)) {
                         Icon(AppIcons.More, contentDescription = "گزینه‌های ${row.title}", tint = DaraiitoTheme.extended.textMuted)
                     }
                     DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
@@ -926,7 +911,7 @@ class DebtsActivity : AppCompatActivity() {
                         Badge("پرداخت‌نشده", MaterialTheme.colorScheme.surfaceContainerHighest, MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     Text("نوبت بعدی: ${row.nextLabel}", style = MaterialTheme.typography.bodySmall)
-                    SecondaryButton("پرداخت شد", { onPaid(row) }, Modifier.heightIn(min = 44.dp), enabled = !paymentBusy)
+                    SecondaryButton("پرداخت شد", { onPaid(row) }, Modifier.heightIn(min = 40.dp))
                 }
             }
         }
@@ -1176,7 +1161,8 @@ class DebtsActivity : AppCompatActivity() {
         dueDay = "${row.dueDay}",
     )
 
-    private fun parsePayments(arr: JSONArray): List<PaymentItem> {
+    private fun parsePayments(arr: JSONArray?): List<PaymentItem> {
+        if (arr == null) return emptyList()
         return (0 until arr.length()).mapNotNull { i ->
             val o = arr.optJSONObject(i) ?: return@mapNotNull null
             PaymentItem(

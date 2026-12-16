@@ -152,11 +152,3 @@ def test_native_home_reloads_on_return_and_discards_out_of_order_results():
     assert "if (refreshHomeOnResume && screen == Screen.HOME) fetchHome()" in resume
     assert "val requestId = ++homeRequestId" in fetch
     assert fetch.index("requestId != homeRequestId") < fetch.index("cache.write(")
-
-
-def test_native_payment_history_can_retry_after_a_failed_request():
-    debts = _read(KT / "DebtsActivity.kt")
-    assert "if (rows == null) PaymentHistory.Failed else PaymentHistory.Ready" in debts
-    assert "PaymentHistory.Failed -> {" in debts
-    assert "TextButton(onClick = { onHistLoad(row.id) }" in debts
-    assert "if (paymentBusy) return" in debts

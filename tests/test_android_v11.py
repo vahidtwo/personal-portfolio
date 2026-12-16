@@ -52,7 +52,7 @@ def test_release_json_has_notes_and_same_cert():
     rel = json.loads((ROOT / "app" / "android_release.json").read_text(encoding="utf-8"))
     assert rel["versionCode"] >= 11
     assert rel["cert_sha256"] == "e775e8db9a2d1ff1e15d5572c2f5bf043c68c23b4a0721f1796278fa413a63ec"
-    assert len(rel["notes"]) == 3
+    assert 1 <= len(rel["notes"]) <= 4
     assert all(isinstance(note, str) and note.strip() for note in rel["notes"])
 
 

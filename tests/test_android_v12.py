@@ -12,11 +12,11 @@ def _read(p: Path) -> str:
     return p.read_text(encoding="utf-8")
 
 
-def test_version_31_with_approved_notes():
+def test_version_32_with_approved_notes():
     g = _read(APP / "build.gradle.kts")
-    assert "?.toInt() ?: 31" in g and '?: "12.7.2"' in g
+    assert "?.toInt() ?: 32" in g and '?: "12.7.3"' in g
     rel = json.loads(_read(ROOT / "app" / "android_release.json"))
-    assert rel["versionCode"] == 31 and rel["versionName"] == "12.7.2"
+    assert rel["versionCode"] == 32 and rel["versionName"] == "12.7.3"
     assert rel["cert_sha256"] == "e775e8db9a2d1ff1e15d5572c2f5bf043c68c23b4a0721f1796278fa413a63ec"
     assert rel["notes_approved"] is True and rel["notes"]
 
@@ -141,3 +141,14 @@ def test_locked_button_has_no_alpha():
     assert "alpha = 0.6f" not in home
     assert "bg(c.surface2, 12); button.setTextColor(c.muted)" in home
     assert "defaultFocusHighlightEnabled = false" in home
+
+
+def test_native_home_reloads_on_return_and_discards_out_of_order_results():
+    home = _read(KT / "HomeActivity.kt")
+    resume = home.split("override fun onResume()", 1)[1].split("override fun onPause()", 1)[0]
+    pause = home.split("override fun onPause()", 1)[1].split("fun canShowUpdateSheet()", 1)[0]
+    fetch = home.split("private fun fetchHome()", 1)[1].split("private fun refreshPrices(", 1)[0]
+    assert "refreshHomeOnResume = screen == Screen.HOME" in pause
+    assert "if (refreshHomeOnResume && screen == Screen.HOME) fetchHome()" in resume
+    assert "val requestId = ++homeRequestId" in fetch
+    assert fetch.index("requestId != homeRequestId") < fetch.index("cache.write(")

@@ -118,6 +118,7 @@ class UpdateSheet(
             })
             row.addView(TextView(activity).apply {
                 this.text = text
+                typeface = resources.getFont(R.font.vazirmatn)
                 textSize = 14.5f
                 setTextColor(ContextCompat.getColor(activity, R.color.update_text))
                 setLineSpacing(0f, 1.3f)

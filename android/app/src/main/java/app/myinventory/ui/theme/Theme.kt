@@ -1,6 +1,7 @@
 package app.myinventory.ui.theme
 
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -22,6 +23,7 @@ fun DaraiitoTheme(
     val extended = if (darkTheme) DarkExtended else LightExtended
     CompositionLocalProvider(
         LocalLayoutDirection provides LayoutDirection.Rtl,
+        LocalContentColor provides scheme.onBackground,
         LocalExtendedColors provides extended,
         LocalSpacing provides Spacing(),
         LocalAmountTypography provides AmountTypography(),

@@ -60,6 +60,7 @@
 
                     <TextView
                         android:id="@+id/sheet_title"
+                        android:fontFamily="@font/vazirmatn_bold"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:accessibilityHeading="true"
@@ -71,6 +72,7 @@
 
                     <TextView
                         android:id="@+id/sheet_meta"
+                        android:fontFamily="@font/vazirmatn"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="2dp"
@@ -100,6 +102,7 @@
 
         <Button
             android:id="@+id/sheet_primary"
+            android:fontFamily="@font/vazirmatn_bold"
             android:layout_width="match_parent"
             android:layout_height="52dp"
             android:background="@drawable/update_btn_primary"
@@ -111,6 +114,7 @@
 
         <Button
             android:id="@+id/sheet_secondary"
+            android:fontFamily="@font/vazirmatn"
             android:layout_width="match_parent"
             android:layout_height="52dp"
             android:layout_marginTop="12dp"
@@ -124,6 +128,7 @@
 
     <TextView
         android:id="@+id/sheet_fine"
+        android:fontFamily="@font/vazirmatn"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="14dp"

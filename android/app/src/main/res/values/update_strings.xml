@@ -8,8 +8,8 @@
 
     <!-- 1. Available -->
     <string name="update_available_title">نسخهٔ تازه آمده</string>
-    <string name="update_available_action">دریافت در مرورگر</string>
-    <string name="update_available_action_cd">دریافت نسخهٔ %1$s در مرورگر</string>
+    <string name="update_available_action">به‌روزرسانی</string>
+    <string name="update_available_action_cd">به‌روزرسانی به نسخهٔ %1$s</string>
     <string name="update_later">بعداً</string>
     <string name="update_available_fine">فایل نصب در مرورگر دریافت می‌شود. سپس آن را از بخش دریافت‌های مرورگر باز کنید.\nاگر «بعداً» را بزنید، حداکثر روزی یک بار دوباره یادآوری می‌کنیم.</string>
     <string name="update_browser_missing">مرورگری برای باز کردن پیوند پیدا نشد.</string>

@@ -254,15 +254,6 @@ class SettingsActivity : AppCompatActivity() {
                                 }
                             },
                         )
-                        if (UpdateCheck.inAppUpdatesEnabled) {
-                            appRows += {
-                                SettingsListItem(AppIcons.Phone, getString(R.string.update_available_action)) {
-                                    UpdateNotifier.openInBrowser(
-                                        this@SettingsActivity, NativeSession.BASE + UpdateNotifier.APK_PATH,
-                                    )
-                                }
-                            }
-                        }
                         if (d.isAdmin) appRows += { SettingsListItem(AppIcons.Shield, "مدیریت", "تنها صفحهٔ وب باقی‌مانده") { openAdminWeb() } }
                         ListCard(appRows)
                         Spacer(Modifier.height(16.dp))

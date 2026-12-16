@@ -9,6 +9,10 @@ import java.util.Locale
 object UpdateCheck {
     const val SNOOZE_MS = 24L * 60 * 60 * 1000
     const val MAX_NOTES = 4
+    private const val CHECK_INTERVAL_MS = 60L * 60 * 1000
+
+    fun delayUntilCheck(now: Long, lastCheckedAt: Long?): Long =
+        if (lastCheckedAt == null) 0 else (CHECK_INTERVAL_MS - (now - lastCheckedAt)).coerceAtLeast(0)
 
     /** False in the store flavor: the store delivers updates (no check, download or install prompt). */
     val inAppUpdatesEnabled: Boolean get() = BuildConfig.IN_APP_UPDATES

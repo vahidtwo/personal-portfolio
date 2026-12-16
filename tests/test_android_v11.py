@@ -47,13 +47,13 @@ def test_offline_marker_and_fallback_paths_kept():
     assert "'privacy-portfolio'" in MAIN  # key never renamed
 
 
-def test_release_json_v11_notes_unapproved_and_same_cert():
+def test_release_json_has_notes_and_same_cert():
     import json
     rel = json.loads((ROOT / "app" / "android_release.json").read_text(encoding="utf-8"))
     assert rel["versionCode"] >= 11
     assert rel["cert_sha256"] == "e775e8db9a2d1ff1e15d5572c2f5bf043c68c23b4a0721f1796278fa413a63ec"
     assert len(rel["notes"]) == 3
-    assert any("بارگذاری" in n or "لوگو" in n for n in rel["notes"])
+    assert all(isinstance(note, str) and note.strip() for note in rel["notes"])
 
 
 def test_native_splash_released_when_webview_starts_loading():

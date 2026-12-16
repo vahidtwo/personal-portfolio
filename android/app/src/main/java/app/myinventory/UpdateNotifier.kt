@@ -4,6 +4,9 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
 import android.widget.Toast
 import androidx.core.content.edit
 import java.net.HttpURLConnection
@@ -12,21 +15,30 @@ import kotlin.concurrent.thread
 
 /** Offers a newer signed release from native Home and hands its URL to the browser. */
 class UpdateNotifier(private val activity: HomeActivity) {
-    private var hasChecked = false
+    private val main = Handler(Looper.getMainLooper())
+    private val nextCheck = Runnable { onHomeVisible() }
+    private var lastCheckedAt: Long? = null
+    private var checking = false
     private var available: Pair<UpdateCheck.Info, String>? = null
     private var sheet: UpdateSheet? = null
 
     fun onHomeVisible() {
         if (!UpdateCheck.inAppUpdatesEnabled || !activity.canShowUpdateSheet()) return
-        if (!hasChecked) {
-            hasChecked = true
+        main.removeCallbacks(nextCheck)
+        if (checking) return
+        val now = SystemClock.elapsedRealtime()
+        val delay = UpdateCheck.delayUntilCheck(now, lastCheckedAt)
+        if (delay == 0L) {
+            lastCheckedAt = now
             check()
         } else {
             showAvailable()
+            main.postDelayed(nextCheck, delay)
         }
     }
 
     fun hide() {
+        main.removeCallbacks(nextCheck)
         sheet?.dismissQuietly()
         sheet = null
     }
@@ -35,16 +47,14 @@ class UpdateNotifier(private val activity: HomeActivity) {
         val base = BuildConfig.UPDATE_BASE_URL.ifEmpty { NativeSession.BASE }
         val httpHost = BuildConfig.UPDATE_HTTP_HOST.ifEmpty { null }
         val endpoint = UpdateCheck.resolveDownloadUrl(base, "/api/app-version", httpHost) ?: return
+        checking = true
         thread(name = "update-check", isDaemon = true) {
             val info = runCatching { UpdateCheck.parse(fetch(endpoint)) }.getOrNull()
             val url = info?.let { UpdateCheck.resolveDownloadUrl(base, it.url, httpHost) }
             activity.runOnUiThread {
-                if (info == null || url == null) {
-                    hasChecked = false
-                    return@runOnUiThread
-                }
-                available = info to url
-                showAvailable()
+                checking = false
+                available = if (info != null && url != null) info to url else null
+                onHomeVisible()
             }
         }
     }
@@ -92,11 +102,12 @@ class UpdateNotifier(private val activity: HomeActivity) {
                 putLong(KEY_DISMISSED_AT, System.currentTimeMillis())
             }
             hide()
+            onHomeVisible()
         }
 
         sheet = UpdateSheet(
             activity,
-            onPrimary = { if (openInBrowser(activity, url)) snooze() },
+            onPrimary = { if (openInBrowser(url)) snooze() },
             onDismissByUser = ::snooze,
         ).apply {
             render(info, BuildConfig.VERSION_NAME)
@@ -109,17 +120,15 @@ class UpdateNotifier(private val activity: HomeActivity) {
         private const val KEY_DISMISSED_AT = "update_dismissed_at_ms"
         private const val TIMEOUT_MS = 5000
         private const val MAX_BYTES = 64 * 1024
-        const val APK_PATH = "/download/my-inventory.apk"
+    }
 
-        fun openInBrowser(context: Context, url: String): Boolean {
-            if (!UpdateCheck.inAppUpdatesEnabled) return false
-            return try {
-                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addCategory(Intent.CATEGORY_BROWSABLE))
-                true
-            } catch (_: ActivityNotFoundException) {
-                Toast.makeText(context, R.string.update_browser_missing, Toast.LENGTH_LONG).show()
-                false
-            }
+    private fun openInBrowser(url: String): Boolean {
+        return try {
+            activity.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addCategory(Intent.CATEGORY_BROWSABLE))
+            true
+        } catch (_: ActivityNotFoundException) {
+            Toast.makeText(activity, R.string.update_browser_missing, Toast.LENGTH_LONG).show()
+            false
         }
     }
 }

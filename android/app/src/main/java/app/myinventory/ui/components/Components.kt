@@ -382,9 +382,9 @@ fun SettingsListItem(
     }
 }
 
-data class ThemeOption(val key: String, val label: String, val sub: String? = null)
+data class ThemeOption(val key: String, val label: String, val icon: ImageVector, val sub: String? = null)
 
-/** Three equal 64dp radio cards; the selected one has a 2dp primary border on primaryContainer. */
+/** Appearance choices use the same order and icons as the mobile settings page. */
 @Composable
 fun ThemeRadioCards(options: List<ThemeOption>, selected: String, onSelect: (String) -> Unit) {
     val cs = MaterialTheme.colorScheme
@@ -392,13 +392,15 @@ fun ThemeRadioCards(options: List<ThemeOption>, selected: String, onSelect: (Str
         for (o in options) {
             val on = o.key == selected
             Column(
-                Modifier.weight(1f).heightIn(min = 64.dp)
-                    .background(if (on) cs.primaryContainer else cs.surface, RoundedCornerShape(16.dp))
-                    .border(if (on) 2.dp else 1.dp, if (on) cs.primary else cs.outline, RoundedCornerShape(16.dp))
+                Modifier.weight(1f).heightIn(min = 88.dp)
+                    .background(if (on) cs.primaryContainer else cs.surface, RoundedCornerShape(14.dp))
+                    .border(1.dp, if (on) cs.primary else cs.outlineVariant, RoundedCornerShape(14.dp))
                     .selectable(selected = on, role = Role.RadioButton, onClick = { onSelect(o.key) })
                     .padding(vertical = 10.dp, horizontal = 6.dp),
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
             ) {
+                Icon(o.icon, contentDescription = null, tint = cs.onSurface, modifier = Modifier.size(20.dp))
+                Spacer(Modifier.height(4.dp))
                 Text(o.label, style = MaterialTheme.typography.labelLarge, color = cs.onSurface)
                 if (o.sub != null) Text(o.sub, style = MaterialTheme.typography.bodySmall, color = DaraiitoTheme.extended.textMuted)
             }

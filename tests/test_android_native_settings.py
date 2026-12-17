@@ -62,3 +62,15 @@ def test_compose_sources_have_no_handoff_notes():
     for f in (KT / "ui").rglob("*.kt"):
         text = _read(f)
         assert "DESIGN HANDOFF" not in text and "TODO()" not in text and not re.search(r"#\d{2,3}(?![0-9A-Za-z])", text), f.name
+
+
+def test_settings_uses_pwa_section_order_and_inline_actions():
+    src = _read(KT / "SettingsActivity.kt")
+    main = src[src.index("private fun MainPage("):src.index("private fun SkeletonList()")]
+    sections = (
+        "MobileWebHeader()", 'Text("ظاهر"', "AccountCard(d,", '"حقوق ماهانه"', '"رمز عبور"',
+        "NotificationsCard(d,", '"اپ و اتصال‌ها"', '"پیشرفته: توکن MCP"', '"خروج از حساب"',
+    )
+    offsets = [main.index(section) for section in sections]
+    assert offsets == sorted(offsets)
+    assert 'WindowInsets.ime.getBottom' in main

@@ -19,8 +19,8 @@ def test_flag_and_prior_native_flags_stay_true():
     assert 'buildConfigField("boolean", "NATIVE_NOTIFS_MCP", "true")' in g
     assert 'buildConfigField("boolean", "NATIVE_ASSET_DETAIL", "true")' in g
     assert 'buildConfigField("boolean", "NATIVE_SETTINGS", "true")' in g
-    assert '?: "12.7.4"' in g
-    assert "?: 33" in g
+    assert '?: "12.7.5"' in g
+    assert "?: 34" in g
 
 
 def test_webshell_routes_and_admin_gate():
@@ -39,7 +39,7 @@ def test_webshell_routes_and_admin_gate():
 def test_settings_admin_is_only_default_web_entry():
     settings = _read(KT / "SettingsActivity.kt")
     assert "openAdminWeb" in settings
-    assert "تنها صفحهٔ وب باقی‌مانده" in settings
+    assert 'if (d.isAdmin) SettingsListItem(AppIcons.Shield, "مدیریت") { openAdminWeb() }' in settings
     assert 'webIntent(this, "/admin"' in settings
     assert "مدیریت خودرو در وب" in _read(KT / "AssetsActivity.kt")
     assets = _read(KT / "AssetsActivity.kt")

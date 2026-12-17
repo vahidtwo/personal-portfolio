@@ -288,8 +288,20 @@ async def api_spends(request: Request, db: Session = Depends(get_db)):
                 "category_source": row["category_source"],
             } for row in group["rows"]],
         })
-    top = [{"name": s["label"], "parent_id": s["parent_id"], "color": s.get("color"), "share": s["share"], "share_label": s["share_label"],
-            "amount_label": s["amount_label"]} for s in view["daily_top"]]
+
+    def category_bars(rows):
+        return [
+            {
+                "name": row["label"],
+                "parent_id": row["parent_id"],
+                "color": row.get("color"),
+                "share": row["share"],
+                "share_label": row["share_label"],
+                "amount_label": row["amount_label"],
+            }
+            for row in rows
+        ]
+
     return _json({
         "year": view["daily_year"],
         "month": view["daily_month"],
@@ -299,7 +311,8 @@ async def api_spends(request: Request, db: Session = Depends(get_db)):
         "next": {"year": view["daily_next_year"], "month": view["daily_next_month"]},
         "today_label": view["daily_today_label"],
         "month_label": view["daily_month_label"],
-        "top": top,
+        "top": category_bars(view["daily_top"]),
+        "rest": category_bars(view["daily_rest"]),
         "rest_count": len(view["daily_rest"]),
         "groups": groups,
         "count_label": view["daily_count_label"],

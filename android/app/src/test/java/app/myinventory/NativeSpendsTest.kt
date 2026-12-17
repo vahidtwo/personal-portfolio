@@ -15,7 +15,7 @@ class NativeSpendsTest {
     }
 
     @Test fun parsesMonthPayload() {
-        val m = SpendsModel.parseMonth(JSONObject(
+        val resp = JSONObject(
             """
             {
               "year":1405,"month":7,"month_title":"مهر ۱۴۰۵","month_name":"مهر",
@@ -24,6 +24,7 @@ class NativeSpendsTest {
               "today_label":"۱۲۵٬۰۰۰","month_label":"۱٬۷۹۹٬۰۰۰",
               "top":[{"name":"خوراک","color":"#0d9f7a","share":42,"share_label":"۴۲٪","amount_label":"۷۵۵٬۰۰۰"}],
               "rest_count":1,
+              "rest":[{"name":"رفت‌وآمد","color":"#5248af","share":6,"share_label":"۶٪","amount_label":"۱۰٬۰۰۰"}],
               "groups":[{"date":"2026-09-28","label":"امروز","total_label":"۱۲۵٬۰۰۰",
                 "rows":[{"id":9,"jalali":[1405,7,6],"day_label":"امروز","category_id":3,"parent_id":1,
                   "parent_name":"خوراک","name":"نان","icon":"خ","color":"#0d9f7a",
@@ -33,7 +34,8 @@ class NativeSpendsTest {
               "more_label":"","has_any":true,"today":[1405,7,6],"yesterday":[1405,7,5]
             }
             """.trimIndent(),
-        ))!!
+        )
+        val m = SpendsModel.parseMonth(resp)!!
         assertEquals(1405, m.year)
         assertEquals(7, m.month)
         assertEquals(1, m.groups.size)
@@ -43,6 +45,9 @@ class NativeSpendsTest {
         assertEquals("خوراک", m.top[0].name)
         assertEquals(42, m.top[0].share)
         assertEquals(1, m.restCount)
+        assertEquals("رفت‌وآمد", m.rest.single().name)
+        val olderServer = JSONObject(resp.toString()).apply { remove("rest") }
+        assertTrue(SpendsModel.parseMonth(olderServer)!!.rest.isEmpty())
         assertEquals("نان · ۱۲۵٬۰۰۰ تومان · امروز", SpendsModel.deleteConfirmLine(m.groups[0].rows[0], "۱۲۵٬۰۰۰"))
         assertTrue(m.isCurrentMonth)
         assertNull(SpendsModel.parseMonth(JSONObject("""{"year":0,"month":1}""")))

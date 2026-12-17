@@ -1,5 +1,6 @@
 """POST /profile keeps fields that are not sent, and the read-only JSON mirrors for the native tabs."""
 import json
+from datetime import date
 from decimal import Decimal
 
 from tests.test_debts_v2 import _seed, clock  # noqa: F401
@@ -389,3 +390,26 @@ def test_api_expenses_write_create_pay_delete(client, clock):
     db = SessionLocal()
     assert db.get(MonthlyExpense, exp_id) is None
     db.close()
+
+
+def test_spends_supplies_categories_beyond_first_four(client, clock):
+    from app.daily_spend import categories_for_user, ensure_spend_categories
+    from app.db import SessionLocal
+    from app.models import DailySpend, User
+
+    _register(client)
+    with SessionLocal() as db:
+        user = db.query(User).filter_by(username="alice").one()
+        ensure_spend_categories(db, user)
+        parents, _ = categories_for_user(db, user)
+        for index, category in enumerate(parents[:5], start=1):
+            db.add(DailySpend(
+                user_id=user.id, category_id=category.id, amount_toman=Decimal(index * 1000),
+                spent_on=date(2026, 10, 4), note="",
+            ))
+        db.commit()
+
+    data = client.get("/api/spends?month=1405-07").json()
+    assert len(data["top"]) == 4 and len(data["rest"]) == data["rest_count"] == 1
+    assert data["rest"][0]["parent_id"] not in {bar["parent_id"] for bar in data["top"]}
+    assert data["rest"][0]["share"] < data["top"][-1]["share"]

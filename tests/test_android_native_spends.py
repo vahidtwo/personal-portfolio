@@ -37,3 +37,12 @@ def test_spends_uses_api_spends_not_webview_confirm():
 def test_spends_model_paths():
     model = _read(KT / "spends" / "SpendsModel.kt")
     assert "isDailyPath" in model and "monthQuery" in model
+
+
+def test_native_expenses_add_button_stays_above_the_bottom_tabs():
+    src = _read(KT / "SpendsActivity.kt")
+    root = src[src.index("private fun SpendsRoot()"):src.index("private fun Skeleton()")]
+    assert "MobileWebHeader()" in root
+    add_bar = root[root.index("val readyMonth"):root.index('BottomNav("spending")')]
+    assert 'enabled = !readyMonth.isFutureMonth' in add_bar
+    assert 'form = blankForm(readyMonth)' in add_bar

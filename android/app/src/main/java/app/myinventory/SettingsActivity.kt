@@ -20,6 +20,8 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -36,7 +38,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -50,9 +51,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -71,11 +74,9 @@ import app.myinventory.ui.components.AppIcons
 import app.myinventory.ui.components.BottomNav
 import app.myinventory.ui.components.DangerButton
 import app.myinventory.ui.components.LabeledField
-import app.myinventory.ui.components.LetterAvatar
-import app.myinventory.ui.components.ListCard
 import app.myinventory.ui.components.PrimaryButton
 import app.myinventory.ui.components.SecondaryButton
-import app.myinventory.ui.components.SectionLabel
+import app.myinventory.ui.components.MobileWebHeader
 import app.myinventory.ui.components.SettingsListItem
 import app.myinventory.ui.components.SkeletonBlock
 import app.myinventory.ui.components.ThemeOption
@@ -115,7 +116,7 @@ class SettingsActivity : AppCompatActivity() {
         data class Ready(val data: SettingsData) : Load
     }
 
-    private enum class Page { MAIN, ACCOUNT, PASSWORD, SALARY, NOTIFS, MCP }
+    private enum class Page { MAIN, PASSWORD, SALARY, MCP }
 
     @Composable
     private fun SettingsRoot() {
@@ -142,15 +143,22 @@ class SettingsActivity : AppCompatActivity() {
 
         Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
             when (page) {
-                Page.MAIN -> MainPage(load, showSkeleton, onRetry = { attempt++ }, onOpen = { page = it })
-                Page.ACCOUNT, Page.PASSWORD -> (load as? Load.Ready)?.let { ready ->
-                    AccountPage(ready.data, toPassword = page == Page.PASSWORD, onSaved = { load = Load.Ready(it) },
-                        onBack = { page = Page.MAIN })
-                }
+                Page.MAIN -> MainPage(
+                    load,
+                    showSkeleton,
+                    onRetry = { attempt++ },
+                    onOpen = { page = it },
+                    onAccountSaved = { account ->
+                        (load as? Load.Ready)?.let { load = Load.Ready(SettingsModel.withAccount(it.data, account)) }
+                    },
+                    onNotificationsChanged = { enabled, web, android ->
+                        (load as? Load.Ready)?.let {
+                            load = Load.Ready(it.data.copy(notificationsEnabled = enabled, devicesWeb = web, devicesAndroid = android))
+                        }
+                    },
+                )
+                Page.PASSWORD -> PasswordPage(onBack = { page = Page.MAIN })
                 Page.SALARY -> SalaryPage(onBack = { page = Page.MAIN })
-                Page.NOTIFS -> (load as? Load.Ready)?.let { ready ->
-                    NotifsPage(ready.data, onData = { load = Load.Ready(it) }, onBack = { page = Page.MAIN })
-                }
                 Page.MCP -> (load as? Load.Ready)?.let { ready ->
                     McpPage(ready.data, onData = { load = Load.Ready(it) }, onBack = { page = Page.MAIN })
                 }
@@ -167,6 +175,8 @@ class SettingsActivity : AppCompatActivity() {
         showSkeleton: Boolean,
         onRetry: () -> Unit,
         onOpen: (Page) -> Unit,
+        onAccountSaved: (JSONObject) -> Unit,
+        onNotificationsChanged: (Boolean, Int, Int) -> Unit,
     ) {
         var confirmLogout by remember { mutableStateOf(false) }
         var loggingOut by remember { mutableStateOf(false) }
@@ -175,11 +185,23 @@ class SettingsActivity : AppCompatActivity() {
         LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { resumeTick++ }
         val scope = rememberCoroutineScope()
 
-        Column(Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize().imePadding()) {
+            Column(Modifier.statusBarsPadding().padding(horizontal = 16.dp)) { MobileWebHeader() }
             Column(
-                Modifier.weight(1f).statusBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+                Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
             ) {
-                TopBar("تنظیمات")
+                Text(
+                    "تنظیمات",
+                    style = MaterialTheme.typography.headlineSmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.padding(top = 12.dp).semantics { heading() },
+                )
+                Text(
+                    "ظاهر، حساب و امنیت. هر بخش جدا ذخیره می‌شود.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = DaraiitoTheme.extended.textMuted,
+                )
+                Spacer(Modifier.height(16.dp))
                 when (load) {
                     Load.Loading -> if (showSkeleton) SkeletonList()
                     Load.Error -> {
@@ -189,82 +211,86 @@ class SettingsActivity : AppCompatActivity() {
                     }
                     is Load.Ready -> {
                         val d = load.data
-                        AppCard(padding = 14.dp) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                LetterAvatar(SettingsModel.avatarLetter(d.fullName, d.username))
-                                Spacer(Modifier.width(12.dp))
-                                Column(Modifier.weight(1f)) {
-                                    Text(d.fullName.ifEmpty { d.username }, style = MaterialTheme.typography.titleSmall,
-                                        color = MaterialTheme.colorScheme.onSurface)
-                                    Text(d.username, style = MaterialTheme.typography.bodySmall.copy(textDirection = TextDirection.Ltr),
-                                        color = DaraiitoTheme.extended.textMuted)
-                                }
-                                TextButton(onClick = { onOpen(Page.ACCOUNT) }) {
-                                    Text("حساب", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-                                }
-                            }
+                        AppCard {
+                            Text("ظاهر", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.semantics { heading() })
+                            Spacer(Modifier.height(12.dp))
+                            val options = listOf(
+                                ThemeOption(AppTheme.DARK, "تیره", AppIcons.Moon),
+                                ThemeOption(AppTheme.LIGHT, "روشن", AppIcons.Sun),
+                                ThemeOption(AppTheme.AUTO, "خودکار", AppIcons.Screen, "مثل دستگاه"),
+                            )
+                            ThemeRadioCards(options, theme) { theme = it; AppTheme.set(this@SettingsActivity, it) }
+                            Spacer(Modifier.height(10.dp))
+                            val themeLabel = options.first { it.key == theme }.label
+                            Text(
+                                "پوستهٔ فعلی: $themeLabel. فقط روی همین دستگاه ذخیره می‌شود.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = DaraiitoTheme.extended.textMuted,
+                            )
                         }
                         Spacer(Modifier.height(12.dp))
-                        AppCard {
-                            Text("ظاهر", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
-                            Spacer(Modifier.height(12.dp))
-                            ThemeRadioCards(
-                                listOf(
-                                    ThemeOption(AppTheme.AUTO, "خودکار", "مثل دستگاه"),
-                                    ThemeOption(AppTheme.DARK, "تیره"),
-                                    ThemeOption(AppTheme.LIGHT, "روشن"),
-                                ),
-                                theme,
-                            ) { theme = it; AppTheme.set(this@SettingsActivity, it) }
+                        AccountCard(d, onAccountSaved)
+                        Spacer(Modifier.height(12.dp))
+                        AppCard(padding = 0.dp) {
+                            SettingsListItem(AppIcons.Assets, "حقوق ماهانه", "همیشه پنهان؛ برای «مانده»",
+                                trailing = MASK) { onOpen(Page.SALARY) }
                         }
-                        SectionLabel("حساب و پول")
-                        val smsActive = remember(resumeTick) { SmsPrefs.isActive(this@SettingsActivity) }
-                        val smsWords = remember(resumeTick) { SmsPrefs.keywords(this@SettingsActivity).size }
-                        ListCard(listOf(
-                            {
-                                SettingsListItem(AppIcons.Assets, "حقوق ماهانه", "همیشه پنهان؛ برای «مانده»",
-                                    trailing = MASK) { onOpen(Page.SALARY) }
-                            },
-                            {
+                        Spacer(Modifier.height(12.dp))
+                        AppCard(padding = 0.dp) {
+                            SettingsListItem(AppIcons.Lock, "رمز عبور") { onOpen(Page.PASSWORD) }
+                        }
+                        Spacer(Modifier.height(12.dp))
+                        if (BuildConfig.NATIVE_NOTIFS_MCP) {
+                            NotificationsCard(d, onNotificationsChanged)
+                        } else {
+                            AppCard(padding = 0.dp) {
                                 SettingsListItem(
                                     AppIcons.Bell, "اعلان‌ها", "روشن یا خاموش کردن اعلان‌های این حساب",
                                     trailing = SettingsModel.notifsTrailing(d.notificationsEnabled),
-                                ) {
-                                    if (BuildConfig.NATIVE_NOTIFS_MCP) onOpen(Page.NOTIFS) else openWeb(WEB_PUSH)
-                                }
-                            },
-                            {
-                                SettingsListItem(AppIcons.Message, "ثبت خودکار خرج از پیامک", "فقط روی همین گوشی",
-                                    trailing = SettingsModel.smsTrailing(smsActive, smsWords, ::faDigits)) {
-                                    startActivity(Intent(this@SettingsActivity, SmsSettingsActivity::class.java))
-                                }
-                            },
-                        ))
-                        SectionLabel("امنیت")
-                        ListCard(listOf({ SettingsListItem(AppIcons.Lock, "رمز عبور") { onOpen(Page.PASSWORD) } }))
-                        SectionLabel("اپ")
-                        val appRows = mutableListOf<@Composable () -> Unit>(
-                            { SettingsListItem(AppIcons.Phone, "نسخهٔ اپ", SettingsModel.versionLabel(BuildConfig.VERSION_NAME, ::faDigits), showChevron = false) },
-                            {
-                                SettingsListItem(
-                                    AppIcons.Server, "پیشرفته: توکن MCP", "دستیار فقط‌خواندنی به حسابتان",
-                                    trailing = SettingsModel.mcpTrailing(d.hasMcpToken),
-                                ) {
-                                    if (BuildConfig.NATIVE_NOTIFS_MCP) onOpen(Page.MCP) else openWeb(WEB_MCP)
-                                }
-                            },
-                        )
-                        if (d.isAdmin) appRows += { SettingsListItem(AppIcons.Shield, "مدیریت", "تنها صفحهٔ وب باقی‌مانده") { openAdminWeb() } }
-                        ListCard(appRows)
-                        Spacer(Modifier.height(16.dp))
-                        ListCard(listOf({
-                            SettingsListItem(AppIcons.Logout, "خروج", showChevron = false, danger = true) { confirmLogout = true }
-                        }))
+                                ) { openWeb(WEB_PUSH) }
+                            }
+                        }
+                        Spacer(Modifier.height(12.dp))
+                        val smsActive = remember(resumeTick) { SmsPrefs.isActive(this@SettingsActivity) }
+                        val smsWords = remember(resumeTick) { SmsPrefs.keywords(this@SettingsActivity).size }
+                        AppCard(padding = 0.dp) {
+                            SettingsListItem(
+                                AppIcons.Message, "ثبت خودکار خرج از پیامک", "فقط روی همین گوشی",
+                                trailing = SettingsModel.smsTrailing(smsActive, smsWords, ::faDigits),
+                            ) {
+                                startActivity(Intent(this@SettingsActivity, SmsSettingsActivity::class.java))
+                            }
+                        }
+                        Spacer(Modifier.height(12.dp))
+                        AppCard(padding = 0.dp) {
+                            Text(
+                                "اپ و اتصال‌ها",
+                                style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.padding(start = 16.dp, top = 14.dp).semantics { heading() },
+                            )
+                            SettingsListItem(AppIcons.Phone, "نسخهٔ اپ", SettingsModel.versionLabel(BuildConfig.VERSION_NAME, ::faDigits),
+                                showChevron = false)
+                            SettingsListItem(
+                                AppIcons.Server, "پیشرفته: توکن MCP", "اتصال فقط‌خواندنی دستیار به حسابتان",
+                                trailing = SettingsModel.mcpTrailing(d.hasMcpToken),
+                            ) {
+                                if (BuildConfig.NATIVE_NOTIFS_MCP) onOpen(Page.MCP) else openWeb(WEB_MCP)
+                            }
+                            if (d.isAdmin) SettingsListItem(AppIcons.Shield, "مدیریت") { openAdminWeb() }
+                        }
+                        Spacer(Modifier.height(12.dp))
+                        AppCard(padding = 0.dp) {
+                            SettingsListItem(AppIcons.Logout, "خروج از حساب", showChevron = false, danger = true) { confirmLogout = true }
+                        }
                         Spacer(Modifier.height(24.dp))
                     }
                 }
             }
-            BottomNav("settings") { key -> onNav(key) }
+            if (WindowInsets.ime.getBottom(LocalDensity.current) == 0) {
+                BottomNav("settings") { key -> onNav(key) }
+            }
         }
 
         if (confirmLogout) {
@@ -306,7 +332,7 @@ class SettingsActivity : AppCompatActivity() {
     // ---------- اعلان‌ها ----------
 
     @Composable
-    private fun NotifsPage(data: SettingsData, onData: (SettingsData) -> Unit, onBack: () -> Unit) {
+    private fun NotificationsCard(data: SettingsData, onChanged: (Boolean, Int, Int) -> Unit) {
         var enabled by remember { mutableStateOf(data.notificationsEnabled) }
         var devicesWeb by remember { mutableIntStateOf(data.devicesWeb) }
         var devicesAndroid by remember { mutableIntStateOf(data.devicesAndroid) }
@@ -339,13 +365,7 @@ class SettingsActivity : AppCompatActivity() {
                                 devicesWeb = devices?.optInt("web") ?: devicesWeb
                                 devicesAndroid = devices?.optInt("android") ?: devicesAndroid
                                 enabled = st.json.optBoolean("notifications_enabled", enabled)
-                                onData(
-                                    data.copy(
-                                        notificationsEnabled = enabled,
-                                        devicesWeb = devicesWeb,
-                                        devicesAndroid = devicesAndroid,
-                                    ),
-                                )
+                                onChanged(enabled, devicesWeb, devicesAndroid)
                             }
                         }
                         return@LaunchedEffect
@@ -370,7 +390,7 @@ class SettingsActivity : AppCompatActivity() {
                         enabled = updated.notificationsEnabled
                         devicesWeb = updated.devicesWeb
                         devicesAndroid = updated.devicesAndroid
-                        onData(updated)
+                        onChanged(enabled, devicesWeb, devicesAndroid)
                         status = AlertKind.Success to if (next) {
                             "اعلان‌ها روشن شد. «فعال‌سازی اعلان روی این دستگاه» را بزنید."
                         } else {
@@ -423,73 +443,70 @@ class SettingsActivity : AppCompatActivity() {
             }
         }
 
-        Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
-            TopBar("اعلان‌ها", onBack)
-            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
-                AppCard {
+        AppCard {
+            Text("اعلان‌ها", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.semantics { heading() })
+            Spacer(Modifier.height(6.dp))
+            Text(
+                "در اپ اندروید اعلان دریافت کنید. خاموش کردن، اعلان را برای همهٔ دستگاه‌های این حساب قطع می‌کند.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.height(8.dp))
+            Text(
+                SettingsModel.REMINDER_WINDOW_COPY,
+                style = MaterialTheme.typography.bodySmall,
+                color = DaraiitoTheme.extended.textMuted,
+            )
+            Spacer(Modifier.height(16.dp))
+            status?.let { (kind, msg) -> AlertBox(kind, msg); Spacer(Modifier.height(12.dp)) }
+            Row(
+                Modifier.fillMaxWidth().semantics(mergeDescendants = true) {
+                    contentDescription = "اعلان‌ها ${if (enabled) "روشن" else "خاموش"}"
+                },
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text("اعلان‌ها", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
                     Text(
-                        "در اپ اندروید اعلان دریافت کنید. خاموش کردن، اعلان را برای همهٔ دستگاه‌های این حساب قطع می‌کند.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        SettingsModel.REMINDER_WINDOW_COPY,
+                        if (enabled) "روشن است. برای دریافت اعلان روی این دستگاه، فعال‌سازی را بزنید."
+                        else "خاموش است. اعلان برای این حساب فرستاده نمی‌شود.",
                         style = MaterialTheme.typography.bodySmall,
                         color = DaraiitoTheme.extended.textMuted,
-                    )
-                    Spacer(Modifier.height(16.dp))
-                    status?.let { (kind, msg) -> AlertBox(kind, msg); Spacer(Modifier.height(12.dp)) }
-                    Row(
-                        Modifier.fillMaxWidth().semantics(mergeDescendants = true) {
-                            contentDescription = "اعلان‌ها ${if (enabled) "روشن" else "خاموش"}"
-                        },
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Column(Modifier.weight(1f)) {
-                            Text("اعلان‌ها", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
-                            Text(
-                                if (enabled) "روشن است. برای دریافت اعلان روی این دستگاه، فعال‌سازی را بزنید."
-                                else "خاموش است. اعلان برای این حساب فرستاده نمی‌شود.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = DaraiitoTheme.extended.textMuted,
-                            )
-                        }
-                        Switch(
-                            checked = enabled,
-                            onCheckedChange = { if (!busy) setPrefs(it) },
-                            enabled = !busy,
-                        )
-                    }
-                    Spacer(Modifier.height(14.dp))
-                    Text(
-                        SettingsModel.deviceCountLabel(devicesWeb, devicesAndroid, ::faDigits),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = DaraiitoTheme.extended.textMuted,
-                    )
-                    if (!data.pushServer || !data.pushAndroid) {
-                        Spacer(Modifier.height(10.dp))
-                        AlertBox(AlertKind.Error, "ارسال اعلان روی سرور تنظیم نشده است.")
-                    }
-                    Spacer(Modifier.height(16.dp))
-                    PrimaryButton(
-                        "فعال‌سازی اعلان روی این دستگاه",
-                        { if (!busy && pushState != PushState.PENDING) enableThisDevice() },
-                        Modifier.fillMaxWidth(),
-                        busy = pushState == PushState.PENDING,
-                        enabled = enabled && data.pushAndroid,
-                    )
-                    Spacer(Modifier.height(10.dp))
-                    SecondaryButton(
-                        "ارسال اعلان آزمایشی",
-                        { if (!busy) sendTest() },
-                        Modifier.fillMaxWidth(),
-                        busy = busy,
-                        enabled = enabled,
                     )
                 }
-                Spacer(Modifier.height(24.dp))
+                Switch(
+                    checked = enabled,
+                    onCheckedChange = { if (!busy) setPrefs(it) },
+                    enabled = !busy,
+                )
             }
+            Spacer(Modifier.height(14.dp))
+            Text(
+                SettingsModel.deviceCountLabel(devicesWeb, devicesAndroid, ::faDigits),
+                style = MaterialTheme.typography.bodySmall,
+                color = DaraiitoTheme.extended.textMuted,
+            )
+            if (!data.pushServer || !data.pushAndroid) {
+                Spacer(Modifier.height(10.dp))
+                AlertBox(AlertKind.Error, "ارسال اعلان روی سرور تنظیم نشده است.")
+            }
+            Spacer(Modifier.height(16.dp))
+            PrimaryButton(
+                "فعال‌سازی اعلان روی این دستگاه",
+                { if (!busy && pushState != PushState.PENDING) enableThisDevice() },
+                Modifier.fillMaxWidth(),
+                busy = pushState == PushState.PENDING,
+                enabled = enabled && data.pushAndroid,
+            )
+            Spacer(Modifier.height(10.dp))
+            SecondaryButton(
+                "ارسال اعلان آزمایشی",
+                { if (!busy) sendTest() },
+                Modifier.fillMaxWidth(),
+                busy = busy,
+                enabled = enabled,
+            )
         }
     }
 
@@ -680,7 +697,7 @@ class SettingsActivity : AppCompatActivity() {
     // ---------- account and password ----------
 
     @Composable
-    private fun AccountPage(data: SettingsData, toPassword: Boolean, onSaved: (SettingsData) -> Unit, onBack: () -> Unit) {
+    private fun AccountCard(data: SettingsData, onSaved: (JSONObject) -> Unit) {
         var name by rememberSaveable { mutableStateOf(data.fullName) }
         var username by rememberSaveable { mutableStateOf(data.username) }
         var mobile by rememberSaveable { mutableStateOf(data.mobile) }
@@ -688,64 +705,66 @@ class SettingsActivity : AppCompatActivity() {
         var accBusy by remember { mutableStateOf(false) }
         var accResult by remember { mutableStateOf<WriteResult?>(null) }
         var accOffline by remember { mutableStateOf(false) }
+        val scope = rememberCoroutineScope()
+        val needPw = SettingsModel.needsCurrentPassword(data.username, username)
+
+        AppCard {
+            Text("حساب", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.semantics { heading() })
+            Spacer(Modifier.height(14.dp))
+            val e = accResult?.errors.orEmpty()
+            if (accResult?.ok == true) { AlertBox(AlertKind.Success, accResult!!.title, accResult!!.detail); Spacer(Modifier.height(12.dp)) }
+            if (accResult?.ok == false) {
+                AlertBox(AlertKind.Error, if (e.size == 1) e.values.first() else "ذخیره نشد", if (e.size > 1) e.values.first() else null)
+                Spacer(Modifier.height(12.dp))
+            }
+            if (accOffline) { AlertBox(AlertKind.Error, "ذخیره نشد", "اتصال را بررسی کنید و دوباره بزنید."); Spacer(Modifier.height(12.dp)) }
+            LabeledField("نام", name, { name = it.take(80) })
+            Spacer(Modifier.height(14.dp))
+            LabeledField("نام کاربری", username, { username = it }, hint = "۳ تا ۳۲ حرف انگلیسی یا عدد، بدون فاصله",
+                error = e["username"], ltr = true)
+            Spacer(Modifier.height(14.dp))
+            LabeledField("موبایل", mobile, { mobile = it }, hint = "اختیاری، مثلاً ۰۹۱۲۳۴۵۶۷۸۹", error = e["mobile"],
+                ltr = true, keyboardType = androidx.compose.ui.text.input.KeyboardType.Phone)
+            if (needPw) {
+                Spacer(Modifier.height(14.dp))
+                LabeledField("رمز فعلی", accPw, { accPw = it }, hint = "برای تغییر نام کاربری لازم است.",
+                    error = e["current_password"], ltr = true, password = true)
+            }
+            Spacer(Modifier.height(18.dp))
+            PrimaryButton("ذخیرهٔ حساب", {
+                accBusy = true; accOffline = false
+                scope.launch {
+                    val body = JSONObject().put("full_name", name).put("username", username).put("mobile", mobile)
+                        .put("current_password", if (needPw) accPw else "")
+                    val r = withContext(Dispatchers.IO) { write("/api/settings/account", body) }
+                    accBusy = false
+                    if (r == null) { accOffline = true; accResult = null; return@launch }
+                    accResult = r
+                    if (r.ok) {
+                        accPw = ""
+                        val updated = SettingsModel.withAccount(data, r.json)
+                        username = updated.username; mobile = updated.mobile; name = updated.fullName
+                        onSaved(r.json)
+                    }
+                }
+            }, Modifier.fillMaxWidth(), busy = accBusy)
+        }
+    }
+
+    @Composable
+    private fun PasswordPage(onBack: () -> Unit) {
         var current by remember { mutableStateOf("") }
         var fresh by remember { mutableStateOf("") }
         var pwBusy by remember { mutableStateOf(false) }
         var pwResult by remember { mutableStateOf<WriteResult?>(null) }
         var pwOffline by remember { mutableStateOf(false) }
         val scope = rememberCoroutineScope()
-        val needPw = SettingsModel.needsCurrentPassword(data.username, username)
-        val scroll = rememberScrollState()
-        LaunchedEffect(toPassword) { if (toPassword) { delay(50); scroll.animateScrollTo(scroll.maxValue) } }
 
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding()) {
-            TopBar("حساب", onBack)
-            Column(Modifier.weight(1f).verticalScroll(scroll).padding(horizontal = 16.dp)) {
+            TopBar("رمز عبور", onBack)
+            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
                 AppCard {
-                    Text("حساب", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
-                    Spacer(Modifier.height(14.dp))
-                    val e = accResult?.errors.orEmpty()
-                    if (accResult?.ok == true) { AlertBox(AlertKind.Success, accResult!!.title, accResult!!.detail); Spacer(Modifier.height(12.dp)) }
-                    if (accResult?.ok == false) {
-                        AlertBox(AlertKind.Error, if (e.size == 1) e.values.first() else "ذخیره نشد", if (e.size > 1) e.values.first() else null)
-                        Spacer(Modifier.height(12.dp))
-                    }
-                    if (accOffline) { AlertBox(AlertKind.Error, "ذخیره نشد", "اتصال را بررسی کنید و دوباره بزنید."); Spacer(Modifier.height(12.dp)) }
-                    LabeledField("نام", name, { name = it.take(80) })
-                    Spacer(Modifier.height(14.dp))
-                    LabeledField("نام کاربری", username, { username = it }, hint = "۳ تا ۳۲ حرف انگلیسی یا عدد، بدون فاصله",
-                        error = e["username"], ltr = true)
-                    Spacer(Modifier.height(14.dp))
-                    LabeledField("موبایل", mobile, { mobile = it }, hint = "اختیاری، مثلاً ۰۹۱۲۳۴۵۶۷۸۹", error = e["mobile"],
-                        ltr = true, keyboardType = androidx.compose.ui.text.input.KeyboardType.Phone)
-                    if (needPw) {
-                        Spacer(Modifier.height(14.dp))
-                        LabeledField("رمز فعلی", accPw, { accPw = it }, hint = "برای تغییر نام کاربری لازم است.",
-                            error = e["current_password"], ltr = true, password = true)
-                    }
-                    Spacer(Modifier.height(18.dp))
-                    PrimaryButton("ذخیرهٔ حساب", {
-                        accBusy = true; accOffline = false
-                        scope.launch {
-                            val body = JSONObject().put("full_name", name).put("username", username).put("mobile", mobile)
-                                .put("current_password", if (needPw) accPw else "")
-                            val r = withContext(Dispatchers.IO) { write("/api/settings/account", body) }
-                            accBusy = false
-                            if (r == null) { accOffline = true; accResult = null; return@launch }
-                            accResult = r
-                            if (r.ok) {
-                                accPw = ""
-                                val updated = SettingsModel.withAccount(data, r.json)
-                                username = updated.username; mobile = updated.mobile; name = updated.fullName
-                                onSaved(updated)
-                            }
-                        }
-                    }, Modifier.fillMaxWidth(), busy = accBusy)
-                }
-                Spacer(Modifier.height(12.dp))
-                AppCard {
-                    Text("رمز عبور", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
-                    Spacer(Modifier.height(14.dp))
                     val e = pwResult?.errors.orEmpty()
                     if (pwResult?.ok == true) { AlertBox(AlertKind.Success, pwResult!!.title, pwResult!!.detail); Spacer(Modifier.height(12.dp)) }
                     if (pwResult?.ok == false) {

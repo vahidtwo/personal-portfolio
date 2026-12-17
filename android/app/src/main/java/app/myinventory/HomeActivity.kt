@@ -37,6 +37,7 @@ import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
+import app.myinventory.assets.assetIcon
 import app.myinventory.assets.AssetDetailChartModel
 import org.json.JSONArray
 import org.json.JSONObject
@@ -577,27 +578,20 @@ class HomeActivity : AppCompatActivity() {
 
     private fun masked(): Boolean = getSharedPreferences(MainActivity.PREFS, MODE_PRIVATE).getBoolean(KEY_MASK, MASK_DEFAULT)
 
-    private fun topBar(withToggle: Boolean): LinearLayout {
+    private fun topBar(): LinearLayout {
         val bar = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; minimumHeight = dp(56) }
-        bar.addView(logo(), LinearLayout.LayoutParams(dp(28), dp(28)))
-        bar.addView(text("دارایی‌تو", 17f, c.text, true).apply { setPadding(dp(8), 0, dp(8), 0) }, LinearLayout.LayoutParams(0, -2, 1f))
-        if (withToggle) {
-            val m = masked()
-            bar.addView(ghost(if (m) "نمایش" else "پنهان کردن").apply {
-                contentDescription = "نمایش یا پنهان کردن خالص دارایی"
-                ViewCompat.setStateDescription(this, if (m) "پنهان" else "نمایان")
-                setOnClickListener {
-                    getSharedPreferences(MainActivity.PREFS, MODE_PRIVATE).edit { putBoolean(KEY_MASK, !m) }
-                    lastHome?.let { renderHome(it, lastSavedAt, fromCache = !homeLoadedOnline) }
-                }
-            }, LinearLayout.LayoutParams(-2, dp(48)))
-        }
+        bar.addView(ImageView(this).apply {
+            setImageResource(R.drawable.daraiito_web_mark)
+            setColorFilter(if (c.dark) 0xFF3EE0B8.toInt() else 0xFF08735A.toInt())
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }, LinearLayout.LayoutParams(dp(28), dp(28)))
+        bar.addView(text("دارایی‌تو", 17f, c.text, true).apply { setPadding(dp(8), 0, dp(8), 0) })
         return bar
     }
 
     private fun renderSkeleton() {
         content.removeAllViews()
-        content.addView(topBar(false))
+        content.addView(topBar())
         content.contentDescription = "در حال بارگذاری"
         for (h in listOf(150, 90, 90, 220)) {
             content.addView(View(this).apply { background = bg(c.surface2) }, LinearLayout.LayoutParams(-1, dp(h)).apply { topMargin = dp(12) })
@@ -606,7 +600,7 @@ class HomeActivity : AppCompatActivity() {
 
     private fun renderHomeError() {
         content.removeAllViews()
-        content.addView(topBar(false))
+        content.addView(topBar())
         val a = alert("خانه باز نشد.", "اتصال به سرور برقرار نشد. اینترنت را بررسی کنید و دوباره امتحان کنید.", "danger")
         content.addView(a, lp(16))
         content.addView(primary("تلاش دوباره").apply { setOnClickListener { fetchHome() } }, lp(16))
@@ -633,7 +627,7 @@ class HomeActivity : AppCompatActivity() {
     private fun renderHome(d: JSONObject, savedAt: Long, fromCache: Boolean, offline: Boolean = false) {
         content.removeAllViews()
         content.contentDescription = null
-        content.addView(topBar(!d.optBoolean("empty")))
+        content.addView(topBar())
         if (offline) {
             content.addView(alert("آفلاین هستید.", "آخرین مبلغ‌های ذخیره‌شده، ${Fa.ago(System.currentTimeMillis() - savedAt)}", "warn"), lp(8))
         }
@@ -641,8 +635,28 @@ class HomeActivity : AppCompatActivity() {
         val m = masked()
         // hero
         val hero = card()
-        hero.addView(text("خالص دارایی", 16f, c.text, true))
-        hero.addView(text("دارایی منهای بدهی", 13f, c.muted))
+        hero.background = GradientDrawable(
+            GradientDrawable.Orientation.TR_BL,
+            intArrayOf(if (c.dark) 0xFF13302E.toInt() else 0xFFE2F3EF.toInt(), c.surface),
+        ).apply {
+            cornerRadius = dp(20).toFloat()
+            setStroke(dp(1), if (c.dark) 0xFF294442.toInt() else 0xFFC7E9E0.toInt())
+        }
+        val heroHeader = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+        val heroLabels = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        heroLabels.addView(text("خالص دارایی", 16f, c.text, true))
+        heroLabels.addView(text("دارایی منهای بدهی", 13f, c.muted))
+        heroHeader.addView(heroLabels, LinearLayout.LayoutParams(0, -2, 1f))
+        heroHeader.addView(ghost(if (m) "نمایش" else "پنهان کردن").apply {
+            contentDescription = "نمایش یا پنهان کردن خالص دارایی"
+            ViewCompat.setStateDescription(this, if (m) "پنهان" else "نمایان")
+            setPadding(dp(10), 0, dp(10), 0)
+            setOnClickListener {
+                getSharedPreferences(MainActivity.PREFS, MODE_PRIVATE).edit { putBoolean(KEY_MASK, !m) }
+                lastHome?.let { renderHome(it, lastSavedAt, fromCache = !homeLoadedOnline, offline = offline) }
+            }
+        }, LinearLayout.LayoutParams(-2, dp(48)))
+        hero.addView(heroHeader)
         val net = d.optJSONObject("net")?.optJSONObject("big")
         val netRow = LinearLayout(this).apply { gravity = Gravity.BOTTOM }
         netRow.addView(value(net?.optString("label").orEmpty(), 30f).apply {
@@ -660,11 +674,17 @@ class HomeActivity : AppCompatActivity() {
         hero.addView(chips, lp(10))
         val stats = LinearLayout(this)
         fun stat(title: String, label: String, extra: View? = null) {
-            val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+            val col = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                background = bg(c.surface, 12, if (c.dark) 0xFF24262C.toInt() else 0xFFECEDEE.toInt())
+                setPadding(dp(8), dp(8), dp(8), dp(8))
+            }
             col.addView(text(title, 12f, c.muted))
             col.addView(value(label, 14f))
-            extra?.let { col.addView(it, LinearLayout.LayoutParams(dp(64), dp(20))) }
-            stats.addView(col, LinearLayout.LayoutParams(0, -2, 1f))
+            extra?.let { col.addView(it, LinearLayout.LayoutParams(-1, dp(20))) }
+            stats.addView(col, LinearLayout.LayoutParams(0, -1, 1f).apply {
+                if (stats.childCount > 0) marginStart = dp(6)
+            })
         }
         stat("جمع دارایی", d.optJSONObject("assets_total")?.optString("label").orEmpty())
         stat("جمع بدهی", d.optJSONObject("debt_total")?.optString("label").orEmpty())
@@ -675,7 +695,6 @@ class HomeActivity : AppCompatActivity() {
         }
         stat("معادل دلاری", usd?.optString("label").orEmpty(), usdSpark)
         hero.addView(stats, lp(14))
-        content.addView(hero, lp(8))
         // price line
         val price = d.optJSONObject("price")
         val age = price?.optString("age")?.takeIf { it.isNotEmpty() && it != "null" }
@@ -701,8 +720,9 @@ class HomeActivity : AppCompatActivity() {
                 background = bg(c.surface2, 999); minHeight = dp(48); minimumHeight = dp(48); setPadding(dp(14), 0, dp(14), 0)
                 setOnClickListener { refreshPrices(this) }
             }, LinearLayout.LayoutParams(-2, dp(48)).apply { marginStart = dp(8) })
-            content.addView(pl, lp(10))
+            hero.addView(pl, lp(10))
         }
+        content.addView(hero, lp(8))
         // tiles
         val tiles = LinearLayout(this)
         fun tile(title: String, main: String, sub: String, path: String, extra: View? = null) {
@@ -726,30 +746,42 @@ class HomeActivity : AppCompatActivity() {
         content.addView(tiles, lp(12))
         // assets
         val rows = d.optJSONArray("rows") ?: JSONArray()
-        val list = card()
-        list.addView(text("دارایی‌ها", 16f, c.text, true))
-        list.addView(text("${Fa.digits(rows.length().toString())} مورد، تغییر ۷ روزه", 12f, c.muted))
+        val assetsHeader = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+        val assetsLabels = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        assetsLabels.addView(text("دارایی‌ها", 16f, c.text, true))
+        assetsLabels.addView(text("${Fa.digits(rows.length().toString())} مورد، تغییر ۷ روزه", 12f, c.muted))
+        assetsHeader.addView(assetsLabels, LinearLayout.LayoutParams(0, -2, 1f))
+        assetsHeader.addView(ghost("ویرایش").apply {
+            contentDescription = "ویرایش دارایی‌ها"
+            setOnClickListener { openWeb("/assets") }
+        }, LinearLayout.LayoutParams(-2, dp(48)))
+        content.addView(assetsHeader, lp(12))
         for (i in 0 until rows.length()) {
             val r = rows.getJSONObject(i)
             val row = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; minimumHeight = dp(56); setPadding(0, dp(8), 0, dp(8)) }
+            val assetKey = r.optString("key")
+            row.addView(ImageView(this).apply {
+                setImageResource(assetIcon(assetKey))
+                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            }, LinearLayout.LayoutParams(dp(34), dp(34)).apply { marginEnd = dp(8) })
             val left = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
             left.addView(text(r.optString("name_fa"), 15f, c.text, true))
-            left.addView(text("${r.optString("quantity_label")} ${r.optString("unit_fa")}", 12f, c.muted))
+            val quantity = if (m) "••••••" else r.optString("quantity_label")
+            left.addView(text("$quantity ${r.optString("unit_fa")}", 12f, c.muted))
             row.addView(left, LinearLayout.LayoutParams(0, -2, 1f))
             val spark = r.optJSONObject("spark")
             if (spark != null && !m) {
                 val col = MaskRules.trendColor(spark.optString("kind"), c.dark)
                 row.addView(Sparkline(this, points(spark.optJSONArray("points")), col).apply { contentDescription = spark.optString("label") },
-                    LinearLayout.LayoutParams(dp(72), dp(24)).apply { marginEnd = dp(8) })
+                    LinearLayout.LayoutParams(dp(44), dp(24)).apply { marginEnd = dp(8) })
             }
             val right = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.END }
             right.addView(value(r.optString("value_label"), 14f))
             val meta = LinearLayout(this)
-            meta.addView(text("${r.optString("share_label")}٪ سهم", 12f, c.muted).apply { setPadding(0, 0, dp(6), 0) })
+            if (!m) meta.addView(text("${r.optString("share_label")}٪ سهم", 12f, c.muted))
             meta.addView(if (r.optBoolean("has_price")) chipView(r.optJSONObject("chip")) else text("بدون قیمت بازار", 12f, c.muted))
             right.addView(meta)
             row.addView(right)
-            val assetKey = r.optString("key")
             if (BuildConfig.NATIVE_ASSET_DETAIL &&
                 AssetDetailChartModel.isChartableKey(assetKey, r.optBoolean("has_price"))
             ) {
@@ -760,9 +792,14 @@ class HomeActivity : AppCompatActivity() {
                     startActivity(AssetDetailChartActivity.intent(this, assetKey))
                 }
             }
-            list.addView(row)
+            val assetCard = card()
+            assetCard.addView(row)
+            r.optJSONObject("unit_price")?.let { price ->
+                val amount = if (m) "••••••" else price.optString("amount")
+                assetCard.addView(text("قیمت روز: $amount تومان / ${price.optString("unit")}", 12f, c.muted))
+            }
+            content.addView(assetCard, lp(8))
         }
-        content.addView(list, lp(12))
         if (fromCache && !offline) {
             content.addView(text("ذخیره‌شده ${Fa.ago(System.currentTimeMillis() - savedAt)}", 12f, c.muted), lp(8))
         }

@@ -81,7 +81,7 @@ import app.myinventory.ui.components.LabeledField
 import app.myinventory.ui.components.PrimaryButton
 import app.myinventory.ui.components.SecondaryButton
 import app.myinventory.ui.components.SkeletonBlock
-import app.myinventory.ui.components.TopBar
+import app.myinventory.ui.components.MobileWebHeader
 import app.myinventory.ui.format.MASK
 import app.myinventory.ui.theme.DaraiitoTheme
 import app.myinventory.ui.theme.SheetScrim
@@ -203,13 +203,8 @@ class DebtsActivity : AppCompatActivity() {
                 Column(
                     Modifier.weight(1f).statusBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
                 ) {
-                    TopBar("بدهی‌ها")
-                    Text(
-                        "وام‌ها و قسط‌ها، و پرداخت‌های ثابت هر ماه مثل اجاره و قبض.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = DaraiitoTheme.extended.textMuted,
-                        modifier = Modifier.padding(bottom = 12.dp),
-                    )
+                    MobileWebHeader()
+                    Spacer(Modifier.height(12.dp))
                     flash?.let {
                         AlertBox(AlertKind.Success, it)
                         Spacer(Modifier.height(12.dp))
@@ -381,6 +376,8 @@ class DebtsActivity : AppCompatActivity() {
 
         if (page.empty) {
             AppCard {
+                DebtsHeading()
+                Spacer(Modifier.height(12.dp))
                 Text("از کجا شروع کنم؟", style = MaterialTheme.typography.titleSmall, modifier = Modifier.semantics { heading() })
                 Spacer(Modifier.height(8.dp))
                 Text(
@@ -397,58 +394,61 @@ class DebtsActivity : AppCompatActivity() {
         }
 
         AppCard {
-            Text("این ماه", style = MaterialTheme.typography.titleSmall, modifier = Modifier.semantics { heading() })
-            Spacer(Modifier.height(10.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Box(Modifier.weight(1f)) {
-                    SummaryTile(
-                        "اقساط باقی‌مانده",
-                        maskLabel(page.summary.installmentsLabel),
-                        page.summary.installmentsOverdueLabel?.let { "شامل عقب‌افتاده: ${maskLabel(it)}" },
-                    )
-                }
-                Box(Modifier.weight(1f)) {
-                    SummaryTile("هزینهٔ ماهانه", maskLabel(page.summary.expensesLabel), null)
-                }
-            }
-            Spacer(Modifier.height(10.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Box(Modifier.weight(1f)) {
-                    SummaryTile("جمع بدهی مانده", maskLabel(page.summary.totalLabel), null)
-                }
-                Box(Modifier.weight(1f)) {
-                    LeftSalaryTile(
-                        salaryShown,
-                        salaryBusy,
-                        onReveal = {
-                            if (salaryShown != null) salaryShown = null else revealSalary()
-                        },
-                    )
-                }
-            }
-            if (page.expenses.isNotEmpty()) {
+            DebtsHeading()
+            Spacer(Modifier.height(12.dp))
+            AppCard(padding = 12.dp) {
+                Text("این ماه", style = MaterialTheme.typography.titleSmall, modifier = Modifier.semantics { heading() })
                 Spacer(Modifier.height(10.dp))
-                if (page.allExpensesPaid) {
-                    Text(
-                        "همهٔ هزینه‌های این ماه پرداخت شد ✓",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.primary,
-                    )
-                } else {
-                    val unpaid = maskLabel(page.unpaidThisMonthLabel.orEmpty())
-                    Text(
-                        buildString {
-                            append("هنوز پرداخت‌نشده این ماه: ")
-                            append(unpaid)
-                            append(" تومان")
-                        },
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Box(Modifier.weight(1f)) {
+                        SummaryTile(
+                            "اقساط باقی‌مانده",
+                            maskLabel(page.summary.installmentsLabel),
+                            page.summary.installmentsOverdueLabel?.let { "شامل عقب‌افتاده: ${maskLabel(it)}" },
+                        )
+                    }
+                    Box(Modifier.weight(1f)) {
+                        SummaryTile("هزینهٔ ماهانه", maskLabel(page.summary.expensesLabel), null)
+                    }
                 }
-            }
-            page.next?.let { next ->
                 Spacer(Modifier.height(10.dp))
-                NextStripRow(next, masked)
+                SummaryTile("جمع بدهی مانده", maskLabel(page.summary.totalLabel), null)
+                Spacer(Modifier.height(10.dp))
+                LeftSalaryTile(
+                    salaryShown,
+                    salaryBusy,
+                    onReveal = {
+                        if (salaryShown != null) salaryShown = null else revealSalary()
+                    },
+                )
+                if (page.expenses.isNotEmpty()) {
+                    Spacer(Modifier.height(10.dp))
+                    if (page.allExpensesPaid) {
+                        Text(
+                            "همهٔ هزینه‌های این ماه پرداخت شد ✓",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    } else {
+                        val unpaid = maskLabel(page.unpaidThisMonthLabel.orEmpty())
+                        Text(
+                            buildString {
+                                append("هنوز پرداخت‌نشده این ماه: ")
+                                append(unpaid)
+                                append(" تومان")
+                            },
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.fillMaxWidth()
+                                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(12.dp))
+                                .padding(12.dp),
+                        )
+                    }
+                }
+                page.next?.let { next ->
+                    Spacer(Modifier.height(10.dp))
+                    NextStripRow(next, masked)
+                }
             }
             Spacer(Modifier.height(8.dp))
             Text(
@@ -538,6 +538,21 @@ class DebtsActivity : AppCompatActivity() {
     }
 
     @Composable
+    private fun DebtsHeading() {
+        Text(
+            "بدهی‌ها و هزینهٔ ماهانه",
+            style = MaterialTheme.typography.headlineSmall,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.semantics { heading() },
+        )
+        Text(
+            "وام‌ها و قسط‌ها، و پرداخت‌های ثابت هر ماه مثل اجاره و قبض.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = DaraiitoTheme.extended.textMuted,
+        )
+    }
+
+    @Composable
     private fun SummaryTile(label: String, amount: String, sub: String?) {
         AppCard(padding = 12.dp) {
             Text(label, style = MaterialTheme.typography.bodySmall, color = DaraiitoTheme.extended.textMuted)
@@ -558,25 +573,32 @@ class DebtsActivity : AppCompatActivity() {
     @Composable
     private fun LeftSalaryTile(shown: SalaryShown?, busy: Boolean, onReveal: () -> Unit) {
         AppCard(padding = 12.dp) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Top) {
-                Text("مانده از حقوق", style = MaterialTheme.typography.bodySmall, color = DaraiitoTheme.extended.textMuted)
-                IconButton(
-                    onClick = onReveal,
-                    modifier = Modifier.size(40.dp).semantics {
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    "مانده از حقوق",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = DaraiitoTheme.extended.textMuted,
+                    modifier = Modifier.weight(1f),
+                )
+                SecondaryButton(
+                    if (shown != null) "پنهان کردن" else "نمایش",
+                    onReveal,
+                    modifier = Modifier.semantics {
                         contentDescription = if (shown != null) "پنهان کردن مانده از حقوق" else "نمایش مانده از حقوق"
                     },
-                ) {
-                    Icon(
-                        if (shown != null) AppIcons.EyeOff else AppIcons.Eye,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(22.dp),
-                    )
-                }
+                    icon = if (shown != null) AppIcons.EyeOff else AppIcons.Eye,
+                    busy = busy,
+                    accent = true,
+                )
             }
             Text(
                 shown?.left ?: MASK,
                 style = DaraiitoTheme.amount.large.copy(fontSize = 18.sp, textDirection = TextDirection.Ltr),
+                color = MaterialTheme.colorScheme.onSurface,
             )
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("تومان", style = MaterialTheme.typography.bodySmall, color = DaraiitoTheme.extended.textMuted)
@@ -584,10 +606,6 @@ class DebtsActivity : AppCompatActivity() {
                     Spacer(Modifier.width(6.dp))
                     Text("· حقوق $sal", style = MaterialTheme.typography.bodySmall, color = DaraiitoTheme.extended.textMuted)
                 }
-            }
-            if (busy) {
-                Spacer(Modifier.height(4.dp))
-                Text("…", style = MaterialTheme.typography.bodySmall, color = DaraiitoTheme.extended.textMuted)
             }
         }
     }
@@ -597,7 +615,7 @@ class DebtsActivity : AppCompatActivity() {
         val amt = if (masked) MASK else next.amountLabel
         Row(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
-                .background(MaterialTheme.colorScheme.surfaceContainerLow)
+                .background(MaterialTheme.colorScheme.primaryContainer)
                 .padding(horizontal = 12.dp, vertical = 10.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,

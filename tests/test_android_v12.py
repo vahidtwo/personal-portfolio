@@ -12,11 +12,11 @@ def _read(p: Path) -> str:
     return p.read_text(encoding="utf-8")
 
 
-def test_version_32_with_approved_notes():
+def test_version_33_with_approved_notes():
     g = _read(APP / "build.gradle.kts")
-    assert "?.toInt() ?: 32" in g and '?: "12.7.3"' in g
+    assert "?.toInt() ?: 33" in g and '?: "12.7.4"' in g
     rel = json.loads(_read(ROOT / "app" / "android_release.json"))
-    assert rel["versionCode"] == 32 and rel["versionName"] == "12.7.3"
+    assert rel["versionCode"] == 33 and rel["versionName"] == "12.7.4"
     assert rel["cert_sha256"] == "e775e8db9a2d1ff1e15d5572c2f5bf043c68c23b4a0721f1796278fa413a63ec"
     assert rel["notes_approved"] is True and rel["notes"]
 
@@ -152,3 +152,20 @@ def test_native_home_reloads_on_return_and_discards_out_of_order_results():
     assert "if (refreshHomeOnResume && screen == Screen.HOME) fetchHome()" in resume
     assert "val requestId = ++homeRequestId" in fetch
     assert fetch.index("requestId != homeRequestId") < fetch.index("cache.write(")
+
+
+def test_native_home_privacy_and_refresh_live_in_the_summary_card():
+    home = _read(KT / "HomeActivity.kt")
+    summary = home[home.index("val hero = card()"):home.index("content.addView(hero, lp(8))")]
+    assert "heroHeader.addView(ghost(" in summary
+    assert "hero.addView(heroHeader)" in summary
+    assert "hero.addView(pl, lp(10))" in summary
+    assert 'if (m) "••••••" else r.optString("quantity_label")' in home
+
+
+def test_native_assets_and_debts_share_the_mobile_web_header():
+    for screen in ("AssetsActivity.kt", "DebtsActivity.kt"):
+        assert "MobileWebHeader()" in _read(KT / screen)
+    components = _read(KT / "ui" / "components" / "Components.kt")
+    assert "painterResource(R.drawable.daraiito_web_mark)" in components
+    assert (SRC / "res" / "drawable" / "daraiito_web_mark.xml").is_file()

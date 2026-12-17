@@ -40,5 +40,5 @@ def test_native_settings_has_same_reminder_window_copy():
         encoding="utf-8"
     )
     assert "REMINDER_WINDOW_COPY" in model and COPY in model
-    assert "SettingsModel.REMINDER_WINDOW_COPY" in settings
-    assert "NotifsPage" in settings
+    notifications = settings[settings.index("private fun NotificationsCard("):settings.index("private fun McpPage(")]
+    assert "SettingsModel.REMINDER_WINDOW_COPY" in notifications

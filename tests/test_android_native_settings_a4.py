@@ -19,8 +19,8 @@ def test_flag_and_settings_open_native_notifs_mcp():
     assert 'buildConfigField("boolean", "NATIVE_DEBTS", "true")' in g
     settings = _read(KT / "SettingsActivity.kt")
     assert "NATIVE_NOTIFS_MCP" in settings
-    assert "Page.NOTIFS" in settings and "Page.MCP" in settings
-    assert "NotifsPage" in settings and "McpPage" in settings
+    assert "NotificationsCard(d, onNotificationsChanged)" in settings
+    assert "Page.MCP" in settings and "McpPage" in settings
     assert 'openWeb(WEB_PUSH)' in settings  # flag-false fallback only
     assert 'openWeb(WEB_MCP)' in settings
     assert 'trailing = SettingsModel.notifsTrailing' in settings

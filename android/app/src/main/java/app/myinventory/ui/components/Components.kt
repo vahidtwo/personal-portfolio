@@ -54,6 +54,7 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.semantics.error
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -73,6 +74,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.myinventory.R
 import app.myinventory.ui.format.AmountVisualTransformation
 import app.myinventory.ui.format.MASK
 import app.myinventory.ui.format.amountWordsLine
@@ -405,6 +407,24 @@ fun ThemeRadioCards(options: List<ThemeOption>, selected: String, onSelect: (Str
 }
 
 /** 56dp bar: back arrow at the start (right in RTL) when [onBack] is set, then the title. */
+@Composable
+fun MobileWebHeader() {
+    Row(
+        Modifier.fillMaxWidth().height(56.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Icon(
+            painterResource(R.drawable.daraiito_web_mark),
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.size(28.dp),
+        )
+        Text("دارایی‌تو", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
+    }
+    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+}
+
 @Composable
 fun TopBar(title: String, onBack: (() -> Unit)? = null) {
     Row(

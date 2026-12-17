@@ -6,6 +6,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -48,6 +49,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -61,6 +63,7 @@ import app.myinventory.assets.AssetsModel
 import app.myinventory.assets.AssetsPage
 import app.myinventory.assets.CustomAsset
 import app.myinventory.assets.CustomGroup
+import app.myinventory.assets.assetIcon
 import app.myinventory.ui.components.AlertBox
 import app.myinventory.ui.components.AlertKind
 import app.myinventory.ui.components.AmountField
@@ -73,8 +76,9 @@ import app.myinventory.ui.components.LabeledField
 import app.myinventory.ui.components.PrimaryButton
 import app.myinventory.ui.components.SecondaryButton
 import app.myinventory.ui.components.SkeletonBlock
-import app.myinventory.ui.components.TopBar
+import app.myinventory.ui.components.MobileWebHeader
 import app.myinventory.ui.format.MASK
+import app.myinventory.ui.format.faMoney
 import app.myinventory.ui.theme.DaraiitoTheme
 import app.myinventory.ui.theme.SheetScrim
 import kotlinx.coroutines.Dispatchers
@@ -171,7 +175,18 @@ class AssetsActivity : AppCompatActivity() {
                 Column(
                     Modifier.weight(1f).statusBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
                 ) {
-                    TopBar("دارایی‌ها")
+                    MobileWebHeader()
+                    Text(
+                        "دارایی‌ها",
+                        style = MaterialTheme.typography.headlineSmall,
+                        modifier = Modifier.padding(top = 12.dp).semantics { heading() },
+                    )
+                    Text(
+                        "موجودی و بهای خرید دارایی‌هایتان را وارد کنید.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = DaraiitoTheme.extended.textMuted,
+                        modifier = Modifier.padding(bottom = 12.dp),
+                    )
                     flash?.let {
                         AlertBox(AlertKind.Success, it)
                         Spacer(Modifier.height(12.dp))
@@ -299,16 +314,30 @@ class AssetsActivity : AppCompatActivity() {
         onQuick: (String) -> Unit,
     ) {
         if (!page.empty) {
-            AppCard {
-                Text("جمع دارایی‌ها", style = MaterialTheme.typography.titleSmall, color = DaraiitoTheme.extended.textMuted)
-                Spacer(Modifier.height(6.dp))
-                Text(
-                    if (masked) MASK else (page.totalLabel ?: page.total),
-                    style = MaterialTheme.typography.headlineSmall.copy(textDirection = TextDirection.Ltr),
-                    modifier = Modifier.semantics { heading(); contentDescription = "جمع دارایی‌ها" },
-                )
-                Text("تومان", style = MaterialTheme.typography.bodySmall, color = DaraiitoTheme.extended.textMuted)
+            AppCard(padding = 12.dp) {
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        "جمع دارایی‌ها",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = DaraiitoTheme.extended.textMuted,
+                        modifier = Modifier.weight(1f).semantics { heading() },
+                    )
+                    Column(horizontalAlignment = Alignment.End) {
+                        Text(
+                            if (masked) MASK else (page.totalLabel ?: page.total),
+                            style = MaterialTheme.typography.titleMedium.copy(textDirection = TextDirection.Ltr),
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        Text("تومان", style = MaterialTheme.typography.bodySmall, color = DaraiitoTheme.extended.textMuted)
+                    }
+                }
             }
+            Spacer(Modifier.height(12.dp))
+            PrimaryButton("افزودن دارایی", onAddCustom, icon = AppIcons.Edit)
             Spacer(Modifier.height(12.dp))
         }
 
@@ -419,8 +448,6 @@ class AssetsActivity : AppCompatActivity() {
             Spacer(Modifier.height(12.dp))
         }
 
-        PrimaryButton("افزودن دارایی", onAddCustom, Modifier.fillMaxWidth(), icon = AppIcons.Edit)
-        Spacer(Modifier.height(8.dp))
         SecondaryButton("ویرایش موجودی قیمت‌دار", {
             val first = AssetsModel.heldRows(page).firstOrNull() ?: page.groups.flatMap { it.rows }.firstOrNull()
             if (first != null) onEditQty(first)
@@ -432,49 +459,64 @@ class AssetsActivity : AppCompatActivity() {
         var menu by remember { mutableStateOf(false) }
         val chartable = BuildConfig.NATIVE_ASSET_DETAIL &&
             AssetDetailChartModel.isChartableKey(row.key, row.hasPrice)
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(14.dp))
-                .background(MaterialTheme.colorScheme.surfaceContainerLow)
-                .then(
-                    if (chartable) Modifier.clickable(onClick = onChart).semantics { contentDescription = "نمودار ${row.name}" }
-                    else Modifier,
-                )
-                .padding(start = 12.dp, top = 8.dp, bottom = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(Modifier.weight(1f)) {
-                Text(row.name, style = MaterialTheme.typography.titleSmall)
-                Text(
-                    buildString {
-                        append(if (masked) MASK else row.quantityLabel.ifEmpty { row.quantity })
-                        if (row.unit.isNotEmpty()) append(" ").append(row.unit)
-                    },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = DaraiitoTheme.extended.textMuted,
-                )
-                if (chartable) {
-                    Text("نمودار", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
-                }
-            }
-            Column(horizontalAlignment = Alignment.End) {
-                Text(
-                    if (masked) MASK else (row.valueLabel ?: "—"),
-                    style = MaterialTheme.typography.titleSmall.copy(textDirection = TextDirection.Ltr),
-                )
-                Text("تومان", style = MaterialTheme.typography.bodySmall, color = DaraiitoTheme.extended.textMuted)
-            }
-            Box {
-                IconButton(onClick = { menu = true }, modifier = Modifier.size(48.dp).semantics { contentDescription = "منوی ${row.name}" }) {
-                    Icon(AppIcons.More, contentDescription = null, tint = DaraiitoTheme.extended.textMuted)
-                }
-                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                    if (chartable) {
-                        DropdownMenuItem(text = { Text("نمودار") }, onClick = { menu = false; onChart() })
+        val colors = MaterialTheme.colorScheme
+        val muted = DaraiitoTheme.extended.textMuted
+        val shape = RoundedCornerShape(12.dp)
+        Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Image(painterResource(assetIcon(row.key)), contentDescription = null, modifier = Modifier.size(36.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(row.name, style = MaterialTheme.typography.titleSmall, color = colors.onSurface)
+                    row.unitPrice?.toBigDecimalOrNull()?.takeIf { it.signum() > 0 && !row.manual }?.let {
+                        val price = if (masked) MASK else faMoney(it.toLong())
+                        Text("$price تومان / ${row.unit}", style = MaterialTheme.typography.bodySmall, color = muted)
                     }
-                    DropdownMenuItem(text = { Text("ویرایش موجودی") }, onClick = { menu = false; onEdit() })
                 }
+                Column(horizontalAlignment = Alignment.End) {
+                    Text(
+                        if (masked) MASK else (row.valueLabel ?: "—"),
+                        style = MaterialTheme.typography.titleSmall.copy(textDirection = TextDirection.Ltr),
+                        color = colors.onSurface,
+                    )
+                    Text("تومان", style = MaterialTheme.typography.bodySmall, color = muted)
+                }
+                Box {
+                    IconButton(onClick = { menu = true }, modifier = Modifier.size(44.dp).semantics {
+                        contentDescription = "منوی ${row.name}"
+                    }) {
+                        Icon(AppIcons.More, contentDescription = null, tint = muted)
+                    }
+                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                        DropdownMenuItem(text = { Text("ویرایش موجودی") }, onClick = { menu = false; onEdit() })
+                    }
+                }
+            }
+            Row(
+                Modifier.fillMaxWidth().padding(top = 6.dp)
+                    .clip(shape).background(colors.surfaceContainerLow).border(1.dp, colors.outlineVariant, shape)
+                    .heightIn(min = 48.dp).clickable(onClick = onEdit)
+                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text("موجودی", style = MaterialTheme.typography.labelSmall, color = muted)
+                    val qty = if (masked) MASK else row.quantityLabel.ifEmpty { row.quantity }
+                    Text("$qty ${row.unit}", style = MaterialTheme.typography.bodySmall, color = colors.onSurface)
+                }
+                Column(Modifier.weight(1f)) {
+                    Text("بهای خرید", style = MaterialTheme.typography.labelSmall, color = muted)
+                    val buy = row.buyTotalTomanLabel?.let { if (masked) MASK else it }
+                    Text(buy?.let { "$it تومان" } ?: "—", style = MaterialTheme.typography.bodySmall, color = colors.onSurface)
+                }
+                Icon(AppIcons.Edit, contentDescription = "ویرایش موجودی", tint = colors.primary, modifier = Modifier.size(18.dp))
+            }
+            if (chartable) {
+                SecondaryButton("نمودار", onChart, accent = true, modifier = Modifier.padding(top = 4.dp))
             }
         }
     }

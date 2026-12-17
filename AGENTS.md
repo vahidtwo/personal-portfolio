@@ -33,6 +33,7 @@ scripts/build-android-apk.sh                         # Android APK (Docker) -> a
 - Follow the surrounding code; small functions, no new dependencies without need.
 - UI is Persian and RTL, font Vazirmatn, amounts in Toman, Jalali dates, Persian digits for display.
 - Tap targets ≥ 44×44 px; never truncate asset names or quantities.
+- Use the mobile PWA as the design reference for native screens. Compare the same seeded data in light and dark mode and check Persian typography, amount masking, and tap targets. Use theme text colors on custom containers and record the coverage actually verified for release.
 - Comments say *why*, briefly. No names, PR numbers, review notes or dates in code.
 - Every change ships with a test.
 

@@ -311,6 +311,7 @@ async def api_spends(request: Request, db: Session = Depends(get_db)):
         "next": {"year": view["daily_next_year"], "month": view["daily_next_month"]},
         "today_label": view["daily_today_label"],
         "month_label": view["daily_month_label"],
+        "budget": view["daily_budget"],
         "top": category_bars(view["daily_top"]),
         "rest": category_bars(view["daily_rest"]),
         "rest_count": len(view["daily_rest"]),
@@ -327,6 +328,23 @@ async def api_spends(request: Request, db: Session = Depends(get_db)):
         "is_future_month": view["daily_is_future_month"],
         "more_label": view["daily_more_label"],
     })
+
+
+@router.post("/spends/budget")
+async def api_spend_budget(request: Request, db: Session = Depends(get_db)):
+    from app.spend_budgets import budget_month, write_budget
+
+    require_csrf(request, request.headers.get("x-csrf-token"))
+    user = get_authenticated_user(request, db)
+    if user is None:
+        return _login_required()
+    data = await _json_body(request)
+    try:
+        year, month = budget_month(_text(data, "year"), _text(data, "month"))
+        write_budget(db, user.id, year, month, _text(data, "scope"), _text(data, "amount_toman"), _text(data, "action"))
+    except ValueError as exc:
+        return _json({"ok": False, "error": str(exc)}, status_code=422)
+    return _json({"ok": True})
 
 
 def _spend_write_fields(data: dict) -> dict[str, str]:

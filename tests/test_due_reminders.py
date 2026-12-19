@@ -253,13 +253,14 @@ def test_migration_chain_0004_0005_0006_up_and_down(tmp_path):
     assert version() == "0005_sanjeh_token_encrypt" and _tokens(db)[1].startswith("enc1:")
     assert "due_reminders" not in tables()
     ok("upgrade", "head")
-    assert version() == "0020_push_notifications_enabled"
+    assert version() == "0021_monthly_spend_budgets"
     ok("stamp", "0005_sanjeh_token_encrypt")
-    ok("upgrade", "0020_push_notifications_enabled")  # tables already there: no-op
+    ok("upgrade", "head")  # tables already there: no-op
     after = _dump(db)
     assert after.pop("due_reminders") == (["id", "user_id", "debt_id", "kind", "due_date", "sent_at"], [])
     ok("downgrade", "0005_sanjeh_token_encrypt")
     assert version() == "0005_sanjeh_token_encrypt" and "due_reminders" not in tables()
+    assert "monthly_spend_budgets" not in tables()
     assert _tokens(db)[1].startswith("enc1:")
     ok("downgrade", "0004_sanjeh_status")
     assert version() == "0004_sanjeh_status" and _dump(db) == before
@@ -273,7 +274,7 @@ def test_single_alembic_head():
 
     cfg = Config()
     cfg.set_main_option("script_location", str(Path(__file__).resolve().parent.parent / "app" / "migrations"))
-    assert ScriptDirectory.from_config(cfg).get_heads() == ["0020_push_notifications_enabled"]
+    assert len(ScriptDirectory.from_config(cfg).get_heads()) == 1
 
 
 def _hourly(monkeypatch, **kw):

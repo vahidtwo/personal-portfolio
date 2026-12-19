@@ -69,8 +69,12 @@ def _map_categories(conn, user_id, done) -> dict[int, int]:
     if "user_id" in _cols(conn, "main", "spend_categories"):
         raise SystemExit("live DB still has per-user categories; run the app migrations first")
     before = conn.execute("SELECT count(*) FROM main.spend_categories").fetchone()[0]
-    used = [r[0] for r in conn.execute(
-        "SELECT DISTINCT category_id FROM bk.daily_spends WHERE user_id=?", (user_id,))]
+    used = {r[0] for r in conn.execute(
+        "SELECT DISTINCT category_id FROM bk.daily_spends WHERE user_id=?", (user_id,))}
+    if "monthly_spend_budgets" in _user_tables(conn, "bk"):
+        used.update(r[0] for r in conn.execute(
+            "SELECT DISTINCT category_id FROM bk.monthly_spend_budgets WHERE user_id=? AND category_id IS NOT NULL",
+            (user_id,)))
     mapping: dict[int, int] = {}
     for cid in used:
         row = conn.execute("SELECT parent_id, name, slug FROM bk.spend_categories WHERE id=?", (cid,)).fetchone()
@@ -87,16 +91,17 @@ def _map_categories(conn, user_id, done) -> dict[int, int]:
     return mapping
 
 
-def _copy_spends(conn, user_id, mapping, done) -> None:
-    cols = [c for c in _cols(conn, "bk", "daily_spends") if c in set(_cols(conn, "main", "daily_spends"))]
+def _copy_category_rows(conn, table, user_id, mapping, done) -> None:
+    cols = [c for c in _cols(conn, "bk", table) if c in set(_cols(conn, "main", table))]
     rows = conn.execute(
-        f'SELECT {",".join(cols)} FROM bk.daily_spends WHERE user_id=? ORDER BY rowid', (user_id,)).fetchall()
+        f'SELECT {",".join(cols)} FROM bk."{table}" WHERE user_id=? ORDER BY rowid', (user_id,)).fetchall()
     at = cols.index("category_id")
     for r in rows:
         r = list(r)
-        r[at] = mapping[r[at]]
-        conn.execute(f'INSERT INTO main.daily_spends ({",".join(cols)}) VALUES ({",".join("?" * len(cols))})', r)
-    done["daily_spends"] = len(rows)
+        if r[at] is not None:
+            r[at] = mapping[r[at]]
+        conn.execute(f'INSERT INTO main."{table}" ({",".join(cols)}) VALUES ({",".join("?" * len(cols))})', r)
+    done[table] = len(rows)
 
 
 def restore_user(backup: str, user_id: int, db_path: str, dry_run: bool = False) -> dict[str, int]:
@@ -131,8 +136,8 @@ def restore_user(backup: str, user_id: int, db_path: str, dry_run: bool = False)
             for t in _user_tables(conn, "bk"):
                 if t == "spend_categories":
                     continue
-                if t == "daily_spends" and t in live_tables:
-                    _copy_spends(conn, user_id, category_map, done)
+                if t in ("daily_spends", "monthly_spend_budgets") and t in live_tables:
+                    _copy_category_rows(conn, t, user_id, category_map, done)
                     continue
                 if t not in live_tables:
                     print(f"skip {t}: not in live DB", file=sys.stderr)

@@ -16,7 +16,9 @@ import jdatetime
 from sqlalchemy.orm import Session
 
 from app.formatting import TEHRAN
-from app.models import CustomAsset, DailySpend, Debt, DebtPayment, MonthlyExpense, SpendCategory, SpendMerchantCategory, User
+from app.models import (
+    CustomAsset, DailySpend, Debt, DebtPayment, MonthlyExpense, MonthlySpendBudget, SpendCategory, SpendMerchantCategory, User,
+)
 from app.spends import sms_spend_parts
 
 BOM = "\ufeff"
@@ -170,7 +172,19 @@ def build_files(db: Session, user: User, *, include_salary: bool = False) -> dic
         db.query(SpendMerchantCategory).filter(SpendMerchantCategory.user_id == uid)
         .order_by(SpendMerchantCategory.id).all()
     )
-    names = _category_names(db, {s.category_id for s in spends} | {m.category_id for m in merchants})
+    budgets = (
+        db.query(MonthlySpendBudget).filter_by(user_id=uid)
+        .order_by(MonthlySpendBudget.jalali_year, MonthlySpendBudget.jalali_month, MonthlySpendBudget.id).all()
+    )
+    category_ids = {s.category_id for s in spends} | {m.category_id for m in merchants}
+    category_ids |= {b.category_id for b in budgets if b.category_id is not None}
+    names = _category_names(db, category_ids)
+    files["spend_budgets.csv"] = _csv(
+        ["ماه (شمسی)", "دسته", "سقف (تومان)"],
+        [[_ym(b.jalali_year, b.jalali_month),
+          _text(names.get(b.category_id, ("", ""))[1]) if b.category_id is not None else "کل خرج‌های ماه",
+          _num(b.amount_toman)] for b in budgets],
+    )
     spend_rows = []
     for s in spends:
         from_sms, note = sms_spend_parts(s.note, None)
@@ -181,7 +195,7 @@ def build_files(db: Session, user: User, *, include_salary: bool = False) -> dic
         ["تاریخ (میلادی)", "تاریخ (شمسی)", "مبلغ (تومان)", "دستهٔ اصلی", "دسته", "توضیح", "از پیامک"], spend_rows,
     )
 
-    used = sorted({names[c] for c in {s.category_id for s in spends} | {m.category_id for m in merchants} if c in names})
+    used = sorted(set(names.values()))
     files["categories.csv"] = _csv(["دستهٔ اصلی", "دسته"], [[_text(p), _text(n)] for p, n in used])
 
     files["merchant_memory.csv"] = _csv(

@@ -40,6 +40,19 @@ data class SpendBar(
     val amountLabel: String,
 )
 
+data class BudgetOption(val scope: String, val label: String, val archived: Boolean)
+
+data class BudgetLimit(
+    val scope: String,
+    val label: String,
+    val limitLabel: String,
+    val spentLabel: String,
+    val balanceLabel: String,
+    val over: Boolean,
+)
+
+data class SpendBudget(val options: List<BudgetOption>, val rows: List<BudgetLimit>)
+
 data class SpendMonth(
     val year: Int,
     val month: Int,
@@ -51,6 +64,7 @@ data class SpendMonth(
     val prevMonth: Int,
     val nextYear: Int,
     val nextMonth: Int,
+    val budget: SpendBudget?,
     val todayLabel: String,
     val monthLabel: String,
     val top: List<SpendBar>,
@@ -100,6 +114,7 @@ object SpendsModel {
             prevMonth = prev.optInt("month"),
             nextYear = next.optInt("year"),
             nextMonth = next.optInt("month"),
+            budget = json.optJSONObject("budget")?.let(::parseBudget),
             todayLabel = json.optString("today_label"),
             monthLabel = json.optString("month_label"),
             top = parseBars(json.optJSONArray("top")),
@@ -189,6 +204,26 @@ object SpendsModel {
 
     fun wantsAddForm(path: String?): Boolean =
         path?.contains("add=1") == true
+
+    private fun parseBudget(json: JSONObject): SpendBudget {
+        val options = json.optJSONArray("options") ?: JSONArray()
+        val rows = json.optJSONArray("rows") ?: JSONArray()
+        return SpendBudget(
+            options = (0 until options.length()).mapNotNull { i ->
+                options.optJSONObject(i)?.let { option ->
+                    BudgetOption(option.optString("scope"), option.optString("label"), option.optBoolean("archived"))
+                }
+            },
+            rows = (0 until rows.length()).mapNotNull { i ->
+                rows.optJSONObject(i)?.let { row ->
+                    BudgetLimit(
+                        row.optString("scope"), row.optString("label"), row.optString("limit_label"),
+                        row.optString("spent_label"), row.optString("balance_label"), row.optBoolean("over"),
+                    )
+                }
+            },
+        )
+    }
 
     private fun parseBars(arr: JSONArray?): List<SpendBar> {
         if (arr == null) return emptyList()

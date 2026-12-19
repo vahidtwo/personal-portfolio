@@ -23,6 +23,9 @@ class NativeSpendsTest {
               "prev":{"year":1405,"month":6},"next":{"year":1405,"month":8},
               "today_label":"۱۲۵٬۰۰۰","month_label":"۱٬۷۹۹٬۰۰۰",
               "top":[{"name":"خوراک","color":"#0d9f7a","share":42,"share_label":"۴۲٪","amount_label":"۷۵۵٬۰۰۰"}],
+              "budget":{"options":[{"scope":"total","label":"کل خرج‌های ماه","archived":false}],
+                "rows":[{"scope":"total","label":"کل خرج‌های ماه","limit_label":"۱٬۰۰۰",
+                  "spent_label":"۲٬۰۰۰","balance_label":"۱٬۰۰۰","over":true}]},
               "rest_count":1,
               "rest":[{"name":"رفت‌وآمد","color":"#5248af","share":6,"share_label":"۶٪","amount_label":"۱۰٬۰۰۰"}],
               "groups":[{"date":"2026-09-28","label":"امروز","total_label":"۱۲۵٬۰۰۰",
@@ -44,10 +47,14 @@ class NativeSpendsTest {
         assertEquals(1, m.top.size)
         assertEquals("خوراک", m.top[0].name)
         assertEquals(42, m.top[0].share)
+        assertEquals("total", m.budget?.options?.single()?.scope)
+        assertEquals("۱٬۰۰۰", m.budget?.rows?.single()?.balanceLabel)
+        assertEquals(true, m.budget?.rows?.single()?.over)
         assertEquals(1, m.restCount)
         assertEquals("رفت‌وآمد", m.rest.single().name)
-        val olderServer = JSONObject(resp.toString()).apply { remove("rest") }
+        val olderServer = JSONObject(resp.toString()).apply { remove("rest"); remove("budget") }
         assertTrue(SpendsModel.parseMonth(olderServer)!!.rest.isEmpty())
+        assertNull(SpendsModel.parseMonth(olderServer)!!.budget)
         assertEquals("نان · ۱۲۵٬۰۰۰ تومان · امروز", SpendsModel.deleteConfirmLine(m.groups[0].rows[0], "۱۲۵٬۰۰۰"))
         assertTrue(m.isCurrentMonth)
         assertNull(SpendsModel.parseMonth(JSONObject("""{"year":0,"month":1}""")))

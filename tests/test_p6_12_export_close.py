@@ -176,7 +176,7 @@ def test_export_headers_and_file_set(world):
     assert res.headers["x-content-type-options"] == "nosniff"
     names = set(_zip(res).namelist())
     assert names == {"account.csv", "holdings.csv", "debts.csv", "debt_payments.csv", "monthly_costs.csv",
-                     "spends.csv", "categories.csv", "merchant_memory.csv", "custom_assets.csv"}
+                     "spends.csv", "categories.csv", "merchant_memory.csv", "custom_assets.csv", "spend_budgets.csv"}
 
 
 def test_every_csv_has_bom_and_persian_headers(world):

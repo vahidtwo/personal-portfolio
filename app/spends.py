@@ -27,6 +27,7 @@ from app.db import get_db
 from app.formatting import tehran_today, format_amount_input, format_jalali_date, format_toman, parse_jalali_parts, persian_digits
 from app.models import DailySpend, SpendCategory, SpendMerchantCategory, User, merchant_name_key, utcnow
 from app.number_input import parse_int_required
+from app.spend_budgets import budget_month, budget_view, write_budget
 from app.spend_validation import CATEGORY_MSG, FIELD_ORDER, FIELD_SHORT, month_length, summary_fa, validate_spend
 from app.security import get_authenticated_user, parse_decimal, redirect_to_login, require_csrf
 from app.web import flash, render
@@ -330,6 +331,7 @@ def daily_view(
     today_j = tehran_today()
     yesterday_j = today_j - timedelta(days=1)
     day_totals: dict = {}
+    category_totals: dict[int, Decimal] = {}
     for row in spends:
         day_totals[row.spent_on] = day_totals.get(row.spent_on, Decimal("0")) + Decimal(row.amount_toman)
     rows = []
@@ -338,6 +340,8 @@ def daily_view(
         parent = parent_by_id.get(child.parent_id) if child and child.parent_id else None
         if child is None and row.category_id in parent_by_id:
             parent = parent_by_id[row.category_id]  # stored on the parent itself: show the parent, never «—»
+        if parent is not None:
+            category_totals[parent.id] = category_totals.get(parent.id, Decimal(0)) + row.amount_toman
         spent = jdatetime.date.fromgregorian(date=row.spent_on)
         name = child.name if child else (parent.name if parent else "سایر")
         parent_name = parent.name if parent else name
@@ -440,6 +444,10 @@ def daily_view(
         ],
         "daily_today_label": format_toman(today_total),
         "daily_month_label": format_toman(month_total),
+        "daily_budget": budget_view(
+            db, user.id, year, month, parents, {child.parent_id for child in children if not child.archived},
+            sum(day_totals.values(), Decimal(0)), category_totals,
+        ),
         "daily_month_title": f"{JALALI_MONTHS[month - 1]} {persian_digits(str(year))}",
         "daily_slices": slices,
         "daily_top": sorted_slices[:4],
@@ -660,6 +668,36 @@ def _render_daily_error(
             spend_errors=spend_errors,
         ),
     )
+
+
+@router.post("/profile/spend-budget")
+async def profile_spend_budget(
+    request: Request,
+    jy: str = Form(""),
+    jm: str = Form(""),
+    scope: str = Form(""),
+    amount_toman: str = Form(""),
+    action: str = Form("save"),
+    csrf: str = Form(""),
+    db: Session = Depends(get_db),
+):
+    require_csrf(request, csrf)
+    user = get_authenticated_user(request, db)
+    if user is None:
+        return redirect_to_login(request)
+    year = month = None
+    try:
+        year, month = budget_month(jy, jm)
+        write_budget(db, user.id, year, month, scope, amount_toman, action)
+    except ValueError as exc:
+        response = render(
+            request, "dashboard.html", db, tab="daily",
+            budget_error=str(exc), budget_scope=scope, budget_amount=amount_toman[:40],
+            **daily_view(db, user, request, jy=str(year or ""), jm=str(month or "")),
+        )
+        response.status_code = 422
+        return response
+    return RedirectResponse(f"/dashboard?tab=daily&jy={year}&jm={month}#monthly-budget", status_code=303)
 
 
 @router.post("/profile/spends")

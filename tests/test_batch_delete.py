@@ -15,7 +15,7 @@ from tests.test_user_delete_guard import _csrf, _exists
 def _seed(client, monkeypatch):
     import importlib
     from app.db import SessionLocal
-    from app.models import (DailySpend, Debt, Holding, MonthlyExpense, PortfolioSnapshot, PushDeviceToken,
+    from app.models import (DailySpend, Debt, Holding, MonthlyExpense, MonthlySpendBudget, PortfolioSnapshot, PushDeviceToken,
                             SpendCategory, User)
     from app.security import hash_password
 
@@ -35,6 +35,8 @@ def _seed(client, monkeypatch):
             Debt(user_id=uid, title="d", monthly_toman=Decimal("1"), months_left=1, due_year=1405, due_month=1, due_day=1),
             MonthlyExpense(user_id=uid, title="e", amount_toman=Decimal("1"), due_day=1),
             DailySpend(user_id=uid, category_id=child.id, amount_toman=Decimal("3"), spent_on=date.today()),
+            MonthlySpendBudget(user_id=uid, jalali_year=1405, jalali_month=7, amount_toman=10000),
+            MonthlySpendBudget(user_id=uid, jalali_year=1405, jalali_month=7, category_id=parent.id, amount_toman=5000),
             PushDeviceToken(user_id=uid, token=f"t{uid}", platform="web", updated_at=now),
         ])
     db.commit()
@@ -67,7 +69,7 @@ def _rows(db_path):
     c = sqlite3.connect(db_path)
     out = {t: c.execute(f"select count(*) from {t}").fetchone()[0] for t in
            ("users", "portfolio_snapshots", "holdings", "debts", "monthly_expenses", "daily_spends",
-            "push_device_tokens", "spend_categories", "due_reminders", "spend_merchant_categories", "debt_payments", "custom_assets")}
+            "push_device_tokens", "spend_categories", "due_reminders", "spend_merchant_categories", "debt_payments", "custom_assets", "monthly_spend_budgets")}
     c.close()
     return out
 
@@ -91,7 +93,7 @@ def test_batch_delete_happy_path_counts_backup_audit(client, monkeypatch):
     per_table = {"portfolio_snapshots": 0, "holdings": 0, "debts": 0, "monthly_expenses": 0,
                  "daily_spends": 0, "push_device_tokens": 0, "spend_categories": 0,
                  "due_reminders": 0, "spend_merchant_categories": 0, "debt_payments": 0,
-                 "custom_assets": 0}
+                 "custom_assets": 0, "monthly_spend_budgets": 0}
     for c in shown.values():
         assert not any(k.startswith("spend_categories") for k in c)
         for k, v in c.items():

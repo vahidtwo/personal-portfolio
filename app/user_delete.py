@@ -37,6 +37,7 @@ KNOWN_LABELS: dict[str, str] = {
     "debt_payments": "سابقهٔ پرداخت قسط",
     "monthly_expenses": "هزینه ماهانه",
     "daily_spends": "خرج روزانه",
+    "monthly_spend_budgets": "بودجهٔ ماهانه",
     "spend_merchant_categories": "فروشگاه یادگرفته",
     "custom_assets": "دارایی دیگر",
     "push_device_tokens": "توکن اعلان",

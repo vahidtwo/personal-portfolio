@@ -2,7 +2,7 @@ import re
 from datetime import date, datetime, timezone
 from decimal import Decimal
 
-from sqlalchemy import Boolean, Date, DateTime, ForeignKey, Integer, Numeric, String, Text, UniqueConstraint
+from sqlalchemy import BigInteger, Boolean, CheckConstraint, Date, DateTime, ForeignKey, Index, Integer, Numeric, String, Text, UniqueConstraint, text
 from sqlalchemy.orm import Mapped, attribute_keyed_dict, mapped_column, relationship, validates
 
 from app.db import Base
@@ -332,6 +332,25 @@ class DailySpend(Base):
 
     user: Mapped[User] = relationship(back_populates="daily_spends")
     category: Mapped[SpendCategory] = relationship()
+
+
+class MonthlySpendBudget(Base):
+    __tablename__ = "monthly_spend_budgets"
+    __table_args__ = (
+        CheckConstraint("jalali_month BETWEEN 1 AND 12", name="ck_spend_budget_month"),
+        CheckConstraint("amount_toman BETWEEN 1 AND 999999999999999", name="ck_spend_budget_amount"),
+        Index("ux_spend_budget_total", "user_id", "jalali_year", "jalali_month",
+              unique=True, sqlite_where=text("category_id IS NULL")),
+        Index("ux_spend_budget_category", "user_id", "jalali_year", "jalali_month", "category_id",
+              unique=True, sqlite_where=text("category_id IS NOT NULL")),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    jalali_year: Mapped[int] = mapped_column(Integer)
+    jalali_month: Mapped[int] = mapped_column(Integer)
+    category_id: Mapped[int | None] = mapped_column(ForeignKey("spend_categories.id", ondelete="CASCADE"), index=True)
+    amount_toman: Mapped[int] = mapped_column(BigInteger)
 
 
 class SpendMerchantCategory(Base):

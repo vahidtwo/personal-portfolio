@@ -19,7 +19,7 @@ from app.category_style import ICON_CHOICES, ICON_SET, PALETTE, PALETTE_SET, gro
 from app.daily_spend import DAILY_SPEND_TREE, _color_for, ensure_spend_categories, next_sort_order
 from app.db import get_db
 from app.db_admin import SYSTEM_CATEGORY_SLUGS
-from app.models import AdminAuditLog, DailySpend, SpendCategory, User, category_name_key
+from app.models import AdminAuditLog, DailySpend, MonthlySpendBudget, SpendCategory, User, category_name_key
 from app.security import get_authenticated_user, is_admin, redirect_to_login, require_csrf
 
 router = APIRouter()
@@ -318,6 +318,8 @@ async def api_update(cid: int, request: Request, db: Session = Depends(get_db)):
                 errors["parent_id"] = ERR_TO_GROUP
             elif row.parent_id is None and db.query(SpendCategory.id).filter(SpendCategory.parent_id == row.id).first():
                 errors["parent_id"] = ERR_HAS_KIDS
+            elif db.query(MonthlySpendBudget.id).filter_by(category_id=row.id).first() is not None:
+                errors["parent_id"] = "این گروه سقف بودجه دارد و به زیردسته تبدیل نمی‌شود."
     name = row.name
     if "name" in data:
         name = _clean_name(data.get("name"))
@@ -430,6 +432,8 @@ async def api_delete(cid: int, request: Request, db: Session = Depends(get_db)):
     if spend_count or child_count:
         return _err(409, reason="in_use", spend_count=spend_count, child_count=child_count,
                     error="این دسته خرج یا زیردسته دارد و حذف نمی‌شود؛ به‌جای حذف بایگانی‌اش کنید.")
+    if db.query(MonthlySpendBudget.id).filter_by(category_id=row.id).first() is not None:
+        return _err(409, reason="in_use", error="این دسته سقف بودجه دارد؛ به‌جای حذف بایگانی‌اش کنید.")
     parent_id = row.parent_id
     _audit(db, admin, "category_delete", [{"id": row.id, "name": row.name, "parent_id": parent_id}])
     db.delete(row)

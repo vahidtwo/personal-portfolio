@@ -12,11 +12,11 @@ def _read(p: Path) -> str:
     return p.read_text(encoding="utf-8")
 
 
-def test_version_34_with_approved_notes():
+def test_version_35_with_approved_notes():
     g = _read(APP / "build.gradle.kts")
-    assert "?.toInt() ?: 34" in g and '?: "12.7.5"' in g
+    assert "?.toInt() ?: 35" in g and '?: "12.8.0"' in g
     rel = json.loads(_read(ROOT / "app" / "android_release.json"))
-    assert rel["versionCode"] == 34 and rel["versionName"] == "12.7.5"
+    assert rel["versionCode"] == 35 and rel["versionName"] == "12.8.0"
     assert rel["cert_sha256"] == "e775e8db9a2d1ff1e15d5572c2f5bf043c68c23b4a0721f1796278fa413a63ec"
     assert rel["notes_approved"] is True and rel["notes"]
 

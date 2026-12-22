@@ -13,14 +13,14 @@ ROOT = Path(__file__).resolve().parent.parent
 STATIC = ROOT / "app" / "static"
 
 
-def test_single_alembic_head_is_0020():
+def test_single_alembic_head_and_revision_chain():
     from alembic.config import Config
     from alembic.script import ScriptDirectory
 
     cfg = Config()
     cfg.set_main_option("script_location", str(ROOT / "app/migrations"))
     script = ScriptDirectory.from_config(cfg)
-    assert script.get_heads() == ["0020_push_notifications_enabled"]
+    assert len(script.get_heads()) == 1
     assert script.get_revision("0020_push_notifications_enabled").down_revision == "0019_holdings_buy_price"
 
 

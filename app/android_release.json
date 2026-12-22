@@ -1,10 +1,10 @@
 {
-  "versionCode": 34,
-  "versionName": "12.7.5",
+  "versionCode": 35,
+  "versionName": "12.8.0",
   "min_required": 0,
   "cert_sha256": "e775e8db9a2d1ff1e15d5572c2f5bf043c68c23b4a0721f1796278fa413a63ec",
   "notes": [
-    "طراحی خرج‌ها و تنظیمات با نسخهٔ موبایل وب هماهنگ شده است."
+    "برای کل خرج‌های هر ماه یا هر دسته، سقف بودجه تعیین کنید."
   ],
   "notes_approved": true
 }

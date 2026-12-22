@@ -66,6 +66,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.myinventory.spends.BudgetOption
+import app.myinventory.spends.SpendBudget
 import app.myinventory.spends.SpendBar
 import app.myinventory.spends.SpendMonth
 import app.myinventory.spends.SpendParent
@@ -134,6 +136,7 @@ class SpendsActivity : AppCompatActivity() {
         var attempt by remember { mutableIntStateOf(0) }
         var showSkeleton by remember { mutableStateOf(false) }
         var form by remember { mutableStateOf<FormState?>(null) }
+        var budgetMonth by remember { mutableStateOf<SpendMonth?>(null) }
         var deleteRow by remember { mutableStateOf<SpendRow?>(null) }
         var deleting by remember { mutableStateOf(false) }
         var flash by remember { mutableStateOf<String?>(null) }
@@ -205,6 +208,7 @@ class SpendsActivity : AppCompatActivity() {
                             onPrev = { year = state.month.prevYear; month = state.month.prevMonth; page = 1; attempt++ },
                             onNext = { year = state.month.nextYear; month = state.month.nextMonth; page = 1; attempt++ },
                             onMore = { page = state.month.page + 1; attempt++ },
+                            onBudget = { budgetMonth = state.month },
                             onAdd = { form = blankForm(state.month) },
                             onEdit = { row -> form = editForm(row, state.month) },
                             onDelete = { deleteRow = it },
@@ -243,6 +247,14 @@ class SpendsActivity : AppCompatActivity() {
                         attempt++
                     },
                 )
+            }
+
+            budgetMonth?.let { selected ->
+                BudgetSheet(selected, onDismiss = { budgetMonth = null }) { removed ->
+                    budgetMonth = null
+                    flash = if (removed) "سقف بودجه برداشته شد." else "سقف بودجه ذخیره شد."
+                    attempt++
+                }
             }
 
             deleteRow?.let { row ->
@@ -309,6 +321,7 @@ class SpendsActivity : AppCompatActivity() {
         onPrev: () -> Unit,
         onNext: () -> Unit,
         onMore: () -> Unit,
+        onBudget: () -> Unit,
         onAdd: () -> Unit,
         onEdit: (SpendRow) -> Unit,
         onDelete: (SpendRow) -> Unit,
@@ -362,6 +375,10 @@ class SpendsActivity : AppCompatActivity() {
                 style = MaterialTheme.typography.bodySmall,
                 color = DaraiitoTheme.extended.textMuted,
             )
+        }
+        data.budget?.takeIf { it.options.isNotEmpty() }?.let {
+            Spacer(Modifier.height(12.dp))
+            BudgetCard(it, masked, onBudget)
         }
         Spacer(Modifier.height(12.dp))
         AppCard {
@@ -435,6 +452,126 @@ class SpendsActivity : AppCompatActivity() {
                     )
                     Spacer(Modifier.height(14.dp))
                     SecondaryButton("ثبت خرج در ${data.monthName}", onAdd, Modifier.fillMaxWidth(), icon = AppIcons.Edit)
+                }
+            }
+        }
+    }
+
+    @Composable
+    private fun BudgetCard(budget: SpendBudget, masked: Boolean, onEdit: () -> Unit) {
+        val colors = MaterialTheme.colorScheme
+        AppCard {
+            Text("بودجهٔ ماه", style = MaterialTheme.typography.titleSmall, color = colors.onSurface,
+                modifier = Modifier.semantics { heading() })
+            if (budget.rows.isEmpty()) {
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    "برای کل خرج‌های این ماه یا یک دسته سقف بگذارید.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = DaraiitoTheme.extended.textMuted,
+                )
+            }
+            budget.rows.forEach { row ->
+                Spacer(Modifier.height(10.dp))
+                val shape = RoundedCornerShape(12.dp)
+                Column(Modifier.fillMaxWidth().border(1.dp, colors.outlineVariant, shape).padding(10.dp)) {
+                    Text(row.label, style = MaterialTheme.typography.titleSmall, color = colors.onSurface)
+                    BudgetAmount("سقف", row.limitLabel, masked)
+                    BudgetAmount("خرج‌شده", row.spentLabel, masked)
+                    BudgetAmount(if (row.over) "بیش از بودجه" else "مانده", row.balanceLabel, masked, row.over)
+                }
+            }
+            Spacer(Modifier.height(10.dp))
+            SecondaryButton(if (budget.rows.isEmpty()) "تعیین بودجه" else "ویرایش بودجه", onEdit, accent = true)
+        }
+    }
+
+    @Composable
+    private fun BudgetAmount(label: String, amount: String, masked: Boolean, over: Boolean = false) {
+        val colors = MaterialTheme.colorScheme
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(
+                label, style = MaterialTheme.typography.bodySmall,
+                color = if (over) colors.error else DaraiitoTheme.extended.textMuted,
+                modifier = Modifier.weight(1f),
+            )
+            Text(
+                if (masked) "$MASK تومان" else "$amount تومان",
+                style = MaterialTheme.typography.bodySmall, color = colors.onSurface,
+            )
+        }
+    }
+
+    @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+    @Composable
+    private fun BudgetSheet(month: SpendMonth, onDismiss: () -> Unit, onSaved: (Boolean) -> Unit) {
+        val budget = month.budget ?: return
+        val first = budget.options.firstOrNull() ?: return
+        var selected by remember { mutableStateOf(first) }
+        var amount by remember { mutableStateOf("") }
+        var busy by remember { mutableStateOf(false) }
+        var error by remember { mutableStateOf("") }
+        val scope = rememberCoroutineScope()
+
+        fun choose(option: BudgetOption) {
+            selected = option
+            amount = ""
+            error = ""
+        }
+
+        fun submit(remove: Boolean) {
+            if (busy) return
+            busy = true
+            error = ""
+            val body = JSONObject().put("year", month.year).put("month", month.month)
+                .put("scope", selected.scope).put("amount_toman", amount).put("action", if (remove) "remove" else "save")
+            scope.launch {
+                val response = withContext(Dispatchers.IO) {
+                    runCatching { NativeSession.post("/api/spends/budget", body) }.getOrNull()
+                }
+                busy = false
+                when {
+                    response?.status == 401 -> goToLogin()
+                    response?.status == 200 && response.json.optBoolean("ok") -> onSaved(remove)
+                    else -> error = response?.json?.optString("error").orEmpty().ifEmpty {
+                        "بودجه تغییر نکرد. اتصال را بررسی کنید و دوباره امتحان کنید."
+                    }
+                }
+            }
+        }
+
+        ModalBottomSheet(
+            onDismissRequest = { if (!busy) onDismiss() },
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            scrimColor = SheetScrim,
+            containerColor = MaterialTheme.colorScheme.surface,
+        ) {
+            Column(
+                Modifier.fillMaxWidth().navigationBarsPadding().imePadding().verticalScroll(rememberScrollState())
+                    .padding(horizontal = 20.dp).padding(bottom = 20.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Text(
+                    "بودجهٔ ${month.monthTitle}",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.semantics { heading() },
+                )
+                Text("بودجه برای", style = MaterialTheme.typography.labelLarge)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    budget.options.forEach { option ->
+                        Chip(option.label, selected.scope == option.scope) { if (!busy) choose(option) }
+                    }
+                }
+                if (!selected.archived) {
+                    AmountField("سقف بودجه", amount, { amount = it; error = "" })
+                }
+                if (error.isNotEmpty()) AlertBox(AlertKind.Error, error)
+                ButtonPair({ modifier -> SecondaryButton("بستن", onDismiss, modifier, enabled = !busy) }) { modifier ->
+                    PrimaryButton("ذخیرهٔ سقف", { submit(false) }, modifier, enabled = !selected.archived && amount.isNotBlank(), busy = busy)
+                }
+                if (budget.rows.any { it.scope == selected.scope }) {
+                    SecondaryButton("برداشتن سقف انتخاب‌شده", { submit(true) }, enabled = !busy)
                 }
             }
         }

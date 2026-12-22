@@ -180,6 +180,7 @@ def test_restore_script_restores_all_rows_identically(client, monkeypatch, tmp_p
     for t in tables:
         assert sorted(c.execute(f'select * from "{t}" where user_id=?', (uid,)).fetchall()) == orig[t], t
     assert len(orig["holdings"]) == 2 and len(orig["push_device_tokens"]) == 1
+    assert len(orig["monthly_spend_budgets"]) == 2
     c.close()
     # refuses a second restore (id exists) and leaves DB unchanged
     with pytest.raises(SystemExit):

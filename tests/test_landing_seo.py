@@ -13,6 +13,7 @@ def test_landing_signals_match_public_sitemap(client):
     html = response.text
     assert html.count('rel="canonical"') == 1
     assert f'rel="canonical" href="{PUBLIC_URL}"' in html
+    assert re.search(r'<meta name="google-site-verification" content="[A-Za-z0-9_-]+">', html)
     assert f'property="og:url" content="{PUBLIC_URL}"' in html
     assert "بودجهٔ ماهانه" in re.search(r'<meta name="description" content="([^"]+)"', html)[1]
     website = json.loads(re.search(r'<script type="application/ld\+json">(.*?)</script>', html)[1])

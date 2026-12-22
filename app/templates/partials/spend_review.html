@@ -4,7 +4,7 @@
 {%- endmacro %}
 <section class="sp-budget sp-review" aria-labelledby="sp-review-title">
   <h2 id="sp-review-title">مرور ماه</h2>
-  <p class="sp-note">مقایسه با {{ daily_review.previous_title }}{% if daily_review.days %} · {{ daily_review.days }} روز اول هر ماه{% endif %}</p>
+  <p class="sp-note">مقایسه با {{ daily_review.previous_title }}{% if daily_review.days %}، {{ daily_review.days }} روز اول هر ماه{% endif %}</p>
   <div class="sp-budget-row sp-review-totals">
     <dl>
       {{ review_amount("total-current", "ماه انتخاب‌شده", daily_review.total.current) }}
@@ -12,7 +12,7 @@
       {{ review_amount("total-delta", "تفاوت", daily_review.total.delta) }}
       {{ review_amount("unbudgeted", "خرج در دسته‌های بدون سقف", daily_review.unbudgeted) }}
     </dl>
-    <p class="sp-note">{{ daily_review.within }} دسته در بودجه · {{ daily_review.over }} دسته بیش از بودجه</p>
+    <p class="sp-note">{{ daily_review.within }} دسته در بودجه، {{ daily_review.over }} دسته بیش از بودجه</p>
   </div>
   {% if daily_review.categories %}
   <details>

@@ -10,7 +10,7 @@ LANDING = ROOT / "app" / "static" / "landing"
 def test_manifest_files_exist_and_fit_budget():
     m = json.loads((LANDING / "manifest.json").read_text(encoding="utf-8"))
     names = {f["file"] for f in m["files"]}
-    assert len(names) == 6
+    assert len(names) == len(m["files"])
     for f in m["files"]:
         p = LANDING / f["file"]
         assert p.exists() and p.stat().st_size == f["bytes"] <= 150 * 1024, f["file"]
@@ -18,17 +18,10 @@ def test_manifest_files_exist_and_fit_budget():
     assert re.fullmatch(r"[0-9a-f]{40}", m["git_sha"]), "git_sha must be a commit SHA, not a label"
 
 
-def test_every_shipped_landing_image_is_used_by_the_template():
-    tpl = (ROOT / "app" / "templates" / "landing.html").read_text(encoding="utf-8")
-    for p in LANDING.glob("*.webp"):
-        assert p.name in tpl, f"{p.name} is shipped but not referenced"
-
-
-def test_landing_page_references_only_existing_images(client):
-    import re
+def test_landing_page_uses_every_shipped_image(client):
     html = client.get("/").text
-    for rel in set(re.findall(r"/static/landing/([\w.-]+\.webp)", html)):
-        assert (LANDING / rel).exists(), rel
+    references = set(re.findall(r"/static/landing/([\w.-]+\.webp)", html))
+    assert references == {file.name for file in LANDING.glob("*.webp")}
 
 
 def test_generator_uses_unified_auth_and_spending_v2_selectors():

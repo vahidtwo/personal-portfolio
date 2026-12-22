@@ -21,7 +21,7 @@ def test_name_has_zwnj_not_space_or_plain_join():
 
 def test_public_pages_use_new_name(client, no_network):
     landing = client.get("/").text
-    assert _title(landing) == f"{NAME} — همهٔ دارایی‌هایتان، یک‌جا"
+    assert _title(landing) == f"{NAME} | مدیریت دارایی، خرج و بودجهٔ شخصی"
     assert f"32\">{NAME}</a>" in landing
     assert OLD not in landing
     auth = client.get("/auth").text

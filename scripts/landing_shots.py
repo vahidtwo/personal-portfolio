@@ -214,7 +214,7 @@ def build(shots, out: Path):
         ph_img = sized(framed, pw)
         shadowed(canvas, ph_img, (m, H - m - ph_img.size[1]))
         hero = canvas.convert("RGB")
-        for w in (1680, 1120):
+        for w in (1680, 1120, 780, 560):
             save(sized(hero, w), f"hero-{theme}-{w}.webp")
         # slot 1 desktop, slot 2 phone, slot 3 chart, slot 4 spend
         for w in (1280, 640):

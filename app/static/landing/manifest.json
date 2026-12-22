@@ -58,6 +58,46 @@
    "height": 1644,
    "bytes": 26198,
    "quality": 78
+  },
+  {
+   "file": "hero-dark-560.webp",
+   "slot": null,
+   "theme": null,
+   "width": 560,
+   "height": 374,
+   "bytes": 14476,
+   "quality": 83,
+   "derived_from": "hero-dark-1120.webp"
+  },
+  {
+   "file": "hero-dark-780.webp",
+   "slot": null,
+   "theme": null,
+   "width": 780,
+   "height": 520,
+   "bytes": 22806,
+   "quality": 83,
+   "derived_from": "hero-dark-1120.webp"
+  },
+  {
+   "file": "hero-light-560.webp",
+   "slot": null,
+   "theme": null,
+   "width": 560,
+   "height": 374,
+   "bytes": 14904,
+   "quality": 83,
+   "derived_from": "hero-light-1120.webp"
+  },
+  {
+   "file": "hero-light-780.webp",
+   "slot": null,
+   "theme": null,
+   "width": 780,
+   "height": 520,
+   "bytes": 23514,
+   "quality": 83,
+   "derived_from": "hero-light-1120.webp"
   }
  ],
  "slots": {}

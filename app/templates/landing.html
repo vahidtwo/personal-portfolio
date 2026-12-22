@@ -1,12 +1,34 @@
 <!doctype html><html lang="fa" dir="rtl" data-theme="dark"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1"><title>دارایی‌تو — همهٔ دارایی‌هایتان، یک‌جا</title>
-<meta name="description" content="ارزش طلا، دلار، ارز دیجیتال و پول نقدتان را با قیمت روز ببینید؛ بدهی‌ها و خرج‌ها هم کنارش.">
+{% set title = "دارایی‌تو | مدیریت دارایی، خرج و بودجهٔ شخصی" %}
+{% set description = "دارایی‌های شخصی مانند طلا، ارز، رمزارز و پول نقد را به تومان پیگیری کنید. خرج‌ها، بودجهٔ ماهانه، بدهی و اقساط را در وب یا اپ اندروید مدیریت کنید." %}
+{% set preview = landing_url ~ "static/landing/hero-dark-1120.webp" %}
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{{ title }}</title>
+<meta name="description" content="{{ description }}">
+<link rel="canonical" href="{{ landing_url }}">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="fa_IR">
+<meta property="og:site_name" content="دارایی‌تو">
+<meta property="og:title" content="{{ title }}">
+<meta property="og:description" content="{{ description }}">
+<meta property="og:url" content="{{ landing_url }}">
+<meta property="og:image" content="{{ preview }}">
+<meta property="og:image:alt" content="نمای نمونهٔ داشبورد دارایی‌تو در گوشی و کامپیوتر">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">{{ {"@context": "https://schema.org", "@type": "WebSite", "name": "دارایی‌تو", "alternateName": "Daraiito", "url": landing_url, "inLanguage": "fa"} | tojson }}</script>
 <script>(function(){var d=document.documentElement,t=null;try{t=localStorage.getItem("inventory-theme")}catch(e){}
 if(t!=="light"&&t!=="dark")t=window.matchMedia&&matchMedia("(prefers-color-scheme: light)").matches?"light":"dark";d.setAttribute("data-theme",t);
 if(window.AndroidBridge)d.classList.add("in-app")})();</script>
 {% include "partials/hide_handoff.html" %}
-<link rel="preload" as="image" href="/static/landing/hero-dark-1120.webp?v={{ static_v }}" media="(prefers-color-scheme: dark)" fetchpriority="high">
-<link rel="preload" as="image" href="/static/landing/hero-light-1120.webp?v={{ static_v }}" media="(prefers-color-scheme: light)" fetchpriority="high">
+{% set hero_sizes = "(min-width:1160px) 602px, (min-width:900px) 53vw, calc(100vw - 32px)" %}
+{% macro hero_srcset(theme) -%}
+  {%- for width in (560, 780, 1120, 1680) -%}
+  /static/landing/hero-{{ theme }}-{{ width }}.webp?v={{ static_v }} {{ width }}w{{ ", " if not loop.last else "" }}
+  {%- endfor -%}
+{%- endmacro %}
+<link rel="preload" as="font" href="/static/fonts/vazirmatn-arabic.woff2" type="font/woff2" crossorigin>
+<link rel="preload" as="image" imagesrcset="{{ hero_srcset('dark') }}" imagesizes="{{ hero_sizes }}" media="(prefers-color-scheme: dark)" fetchpriority="high">
+<link rel="preload" as="image" imagesrcset="{{ hero_srcset('light') }}" imagesizes="{{ hero_sizes }}" media="(prefers-color-scheme: light)" fetchpriority="high">
 <link rel="icon" href="/static/favicon.ico" sizes="any">
   <link rel="icon" href="/static/icons/favicon-32.png" type="image/png" sizes="32x32">
   <link rel="icon" href="/static/icons/favicon-16.png" type="image/png" sizes="16x16">
@@ -21,8 +43,8 @@ if(window.AndroidBridge)d.classList.add("in-app")})();</script>
 <section class="hero"><div class="wrap hero-grid">
  <div>
   <p class="eyebrow">برای دارایی‌های شخصی، به تومان</p>
-  <h1>همهٔ دارایی‌هایتان، یک‌جا و به‌روز</h1>
-  <p class="lead">طلا، دلار، ارز دیجیتال و پول نقدتان را وارد کنید؛ ارزش امروزشان را با قیمت بازار می‌بینید. بدهی و خرج هم کنارش است.</p>
+  <h1>مدیریت دارایی و بودجهٔ شخصی</h1>
+  <p class="lead">طلا، دلار، ارز دیجیتال و پول نقدتان را وارد کنید؛ ارزش امروزشان را با قیمت بازار می‌بینید. خرج‌ها، بودجهٔ ماهانه و اقساطتان را هم همان‌جا پیگیری کنید.</p>
   <div class="cta-row">
    <a class="btn btn-primary" href="/auth">ورود یا ساخت حساب</a>
    <a class="btn btn-ghost dl" href="#android"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>اپ اندروید</a>
@@ -31,8 +53,8 @@ if(window.AndroidBridge)d.classList.add("in-app")})();</script>
  </div>
  <figure class="shot">
   <picture>
-   <source media="(prefers-color-scheme: light)" srcset="/static/landing/hero-light-1120.webp?v={{ static_v }} 1120w, /static/landing/hero-light-1680.webp?v={{ static_v }} 1680w" sizes="(min-width:900px) 640px, 100vw" width="1120" height="747">
-   <img src="/static/landing/hero-dark-1120.webp?v={{ static_v }}" srcset="/static/landing/hero-dark-1120.webp?v={{ static_v }} 1120w, /static/landing/hero-dark-1680.webp?v={{ static_v }} 1680w" sizes="(min-width:900px) 640px, 100vw"
+   <source media="(prefers-color-scheme: light)" srcset="{{ hero_srcset('light') }}" sizes="{{ hero_sizes }}" width="1120" height="747">
+   <img src="/static/landing/hero-dark-1120.webp?v={{ static_v }}" srcset="{{ hero_srcset('dark') }}" sizes="{{ hero_sizes }}"
    width="1120" height="747" loading="eager" fetchpriority="high" decoding="async"
    alt="داشبورد دارایی‌تو در گوشی و کامپیوتر: خالص دارایی، تغییر امروز و نمودار روند">
   </picture>
@@ -71,6 +93,7 @@ if(window.AndroidBridge)d.classList.add("in-app")})();</script>
  <div class="faq">
   <details open><summary>با آیفون هم کار می‌کند؟</summary><p>بله، سایت در هر مرورگری باز می‌شود. فقط ثبت خودکار خرج از پیامک مخصوص اپ اندروید است.</p></details>
   <details><summary>اپ اندروید را از کجا نصب کنم؟</summary><p>فایل نصب را از همین صفحه بگیرید. اندروید بار اول اجازهٔ نصب از این منبع را می‌پرسد. نسخهٔ تازه که بیاید، خود اپ خبرتان می‌کند.</p></details>
+  <details><summary>چطور برای خرج‌های ماه بودجه بگذارم؟</summary><p>در بخش خرج‌ها برای کل ماه یا هر دسته سقف بگذارید. مرور ماه نشان می‌دهد چقدر خرج کرده‌اید و چه مبلغی مانده است.</p></details>
   <details><summary>اگر رمزم را فراموش کنم چه؟</summary><p>مدیر سایت می‌تواند آن را بازنشانی کند.</p></details>
  </div>
 </div></section>

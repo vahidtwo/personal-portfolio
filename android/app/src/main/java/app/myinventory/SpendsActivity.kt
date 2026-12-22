@@ -6,6 +6,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -28,6 +29,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -69,6 +72,8 @@ import androidx.compose.ui.unit.sp
 import app.myinventory.spends.BudgetOption
 import app.myinventory.spends.SpendBudget
 import app.myinventory.spends.SpendBar
+import app.myinventory.spends.ReviewAmounts
+import app.myinventory.spends.SpendReview
 import app.myinventory.spends.SpendMonth
 import app.myinventory.spends.SpendParent
 import app.myinventory.spends.SpendRow
@@ -132,6 +137,7 @@ class SpendsActivity : AppCompatActivity() {
         var year by rememberSaveable { mutableIntStateOf(0) }
         var month by rememberSaveable { mutableIntStateOf(0) }
         var page by rememberSaveable { mutableIntStateOf(1) }
+        var reviewCategory by rememberSaveable { mutableStateOf<Int?>(null) }
         var load by remember { mutableStateOf<Load>(Load.Loading) }
         var attempt by remember { mutableIntStateOf(0) }
         var showSkeleton by remember { mutableStateOf(false) }
@@ -144,12 +150,12 @@ class SpendsActivity : AppCompatActivity() {
         val scope = rememberCoroutineScope()
         val masked = getSharedPreferences(MainActivity.PREFS, MODE_PRIVATE).getBoolean(HomeActivity.KEY_MASK, HomeActivity.MASK_DEFAULT)
 
-        LaunchedEffect(attempt, year, month, page) {
+        LaunchedEffect(attempt, year, month, page, reviewCategory) {
             load = Load.Loading
             showSkeleton = false
             val job = launch { delay(1000); showSkeleton = true }
             val pair = withContext(Dispatchers.IO) {
-                val path = if (year > 0) SpendsModel.monthQuery(year, month, page) else "/api/spends"
+                val path = if (year > 0) SpendsModel.monthQuery(year, month, page, reviewCategory) else "/api/spends"
                 val spends = runCatching { NativeSession.request("GET", path) }.getOrNull()
                 val cats = runCatching { NativeSession.request("GET", "/api/categories") }.getOrNull()
                 spends to cats
@@ -205,10 +211,11 @@ class SpendsActivity : AppCompatActivity() {
                         }
                         is Load.Ready -> MonthBody(
                             state.month, masked,
-                            onPrev = { year = state.month.prevYear; month = state.month.prevMonth; page = 1; attempt++ },
-                            onNext = { year = state.month.nextYear; month = state.month.nextMonth; page = 1; attempt++ },
+                            onPrev = { year = state.month.prevYear; month = state.month.prevMonth; reviewCategory = null; page = 1; attempt++ },
+                            onNext = { year = state.month.nextYear; month = state.month.nextMonth; reviewCategory = null; page = 1; attempt++ },
                             onMore = { page = state.month.page + 1; attempt++ },
                             onBudget = { budgetMonth = state.month },
+                            onCategory = { reviewCategory = it; page = 1 },
                             onAdd = { form = blankForm(state.month) },
                             onEdit = { row -> form = editForm(row, state.month) },
                             onDelete = { deleteRow = it },
@@ -314,6 +321,7 @@ class SpendsActivity : AppCompatActivity() {
         AppCard { repeat(4) { SkeletonBlock(Modifier.fillMaxWidth(), 48.dp, 12.dp); Spacer(Modifier.height(10.dp)) } }
     }
 
+    @OptIn(ExperimentalFoundationApi::class)
     @Composable
     private fun MonthBody(
         data: SpendMonth,
@@ -322,6 +330,7 @@ class SpendsActivity : AppCompatActivity() {
         onNext: () -> Unit,
         onMore: () -> Unit,
         onBudget: () -> Unit,
+        onCategory: (Int?) -> Unit,
         onAdd: () -> Unit,
         onEdit: (SpendRow) -> Unit,
         onDelete: (SpendRow) -> Unit,
@@ -380,10 +389,25 @@ class SpendsActivity : AppCompatActivity() {
             Spacer(Modifier.height(12.dp))
             BudgetCard(it, masked, onBudget)
         }
+        data.review?.let {
+            Spacer(Modifier.height(12.dp))
+            ReviewCard(it, masked, onCategory)
+        }
+        val listHeading = remember { BringIntoViewRequester() }
+        LaunchedEffect(data.categoryLabel) {
+            if (data.categoryLabel != null) {
+                androidx.compose.runtime.withFrameNanos { }
+                listHeading.bringIntoView()
+            }
+        }
         Spacer(Modifier.height(12.dp))
         AppCard {
             Text("فهرست خرج‌ها", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.semantics { heading() })
+                modifier = Modifier.bringIntoViewRequester(listHeading).semantics { heading() })
+            data.categoryLabel?.let { label ->
+                Text(label, style = MaterialTheme.typography.titleSmall)
+                SecondaryButton("همهٔ دسته‌ها", { onCategory(null) }, accent = true)
+            }
             when {
                 data.groups.isNotEmpty() -> {
                     Spacer(Modifier.height(6.dp))
@@ -418,6 +442,9 @@ class SpendsActivity : AppCompatActivity() {
                     if (data.hasMore) {
                         SecondaryButton(data.moreLabel.ifEmpty { "نمایش خرج بیشتر" }, onMore, Modifier.fillMaxWidth())
                     }
+                }
+                data.categoryLabel != null -> {
+                    Text("در این ماه برای این دسته خرجی ثبت نشده است.", color = DaraiitoTheme.extended.textMuted)
                 }
                 data.isFutureMonth -> {
                     Spacer(Modifier.height(12.dp))
@@ -455,6 +482,55 @@ class SpendsActivity : AppCompatActivity() {
                 }
             }
         }
+    }
+
+    @Composable
+    private fun ReviewCard(review: SpendReview, masked: Boolean, onCategory: (Int?) -> Unit) {
+        var expanded by rememberSaveable { mutableStateOf(false) }
+        AppCard {
+            Text("مرور ماه", style = MaterialTheme.typography.titleSmall, modifier = Modifier.semantics { heading() })
+            Spacer(Modifier.height(6.dp))
+            Text(
+                "مقایسه با ${review.previousTitle}" + (review.days?.let { " · $it روز اول هر ماه" } ?: ""),
+                style = MaterialTheme.typography.bodySmall, color = DaraiitoTheme.extended.textMuted,
+            )
+            Spacer(Modifier.height(8.dp))
+            ReviewComparison(review.total, masked)
+            BudgetAmount("خرج در دسته‌های بدون سقف", review.unbudgeted, masked)
+            Text(
+                "${review.within} دسته در بودجه · ${review.over} دسته بیش از بودجه",
+                style = MaterialTheme.typography.bodySmall, color = DaraiitoTheme.extended.textMuted,
+            )
+            if (review.categories.isNotEmpty()) {
+                Spacer(Modifier.height(8.dp))
+                SecondaryButton(
+                    if (expanded) "نمایش کمتر" else "تغییر خرج به تفکیک دسته",
+                    { expanded = !expanded }, accent = true,
+                )
+            }
+            if (expanded) {
+                review.categories.forEach { row ->
+                    Spacer(Modifier.height(8.dp))
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    if (row.hasSpends) {
+                        TextButton(onClick = { onCategory(row.id) }, modifier = Modifier.heightIn(min = 48.dp)) {
+                            Text(row.label)
+                        }
+                    } else {
+                        Text(row.label, modifier = Modifier.padding(vertical = 8.dp), style = MaterialTheme.typography.titleSmall)
+                    }
+                    ReviewComparison(row.amounts, masked)
+                    Text(row.budgetStatus, style = MaterialTheme.typography.bodySmall, color = DaraiitoTheme.extended.textMuted)
+                }
+            }
+        }
+    }
+
+    @Composable
+    private fun ReviewComparison(values: ReviewAmounts, masked: Boolean) {
+        BudgetAmount("ماه انتخاب‌شده", values.current, masked)
+        BudgetAmount("ماه قبل", values.previous, masked)
+        BudgetAmount("تفاوت", values.delta, masked)
     }
 
     @Composable

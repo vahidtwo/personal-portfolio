@@ -312,6 +312,8 @@ async def api_spends(request: Request, db: Session = Depends(get_db)):
         "today_label": view["daily_today_label"],
         "month_label": view["daily_month_label"],
         "budget": view["daily_budget"],
+        "review": view["daily_review"],
+        "category_label": view["daily_category"].name if view["daily_category"] else None,
         "top": category_bars(view["daily_top"]),
         "rest": category_bars(view["daily_rest"]),
         "rest_count": len(view["daily_rest"]),
@@ -454,7 +456,7 @@ def _expense_json(row: dict) -> dict:
 @router.get("/debts")
 async def api_debts(request: Request, db: Session = Depends(get_db)):
     """Merged بدهی‌ها tab for native: summary, loans, monthly expenses. Salary «مانده» stays on GET /api/salary."""
-    from app.debts import REMINDER_OPTIONS
+    from app.debts import REMINDER_OPTIONS, month_installments
     from app.formatting import tehran_today
 
     user = get_authenticated_user(request, db)
@@ -472,7 +474,7 @@ async def api_debts(request: Request, db: Session = Depends(get_db)):
         "summary": {
             "installments_label": format_toman(installment),
             "installments_overdue_label": format_toman(installment_overdue) if installment_overdue else None,
-            "month_installments_label": format_toman(ds.this_month_installments(debts, today)),
+            "month_installments_label": format_toman(month_installments(db, debts, today)),
             "expenses_label": format_toman(expense_total),
             "total_label": format_toman(total),
         },

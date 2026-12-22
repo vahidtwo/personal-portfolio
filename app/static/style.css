@@ -3403,3 +3403,7 @@ html.asset-chart-open, html.asset-chart-open body { overflow: hidden; }
 .sp-budget input,.sp-budget select{min-height:44px}
 .sp-budget-actions{display:flex;flex-wrap:wrap;gap:8px}
 .sp-budget-actions .btn{min-height:44px}
+
+.sp-review-totals{margin-top:8px}
+.sp-review-link{display:inline-flex;align-items:center;min-height:44px;color:var(--accent-text)}
+#daily-report-heading{scroll-margin-top:80px}

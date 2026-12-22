@@ -64,7 +64,7 @@ def _form(cat):
     ("۵۰۰", "۰۵", "۷", "۲۸", {"year": "سال را چهاررقمی بنویسید"}),
     ("۵۰۰", "۱۴۰۵", "۱۰", "۱", {"day": "خرج آینده ثبت نمی‌شود"}),
 ])
-def test_validate_spend_reports_every_field(amount, year, month, day, want):
+def test_validate_spend_reports_every_field(amount, year, month, day, want, mehr28):
     from app.spend_validation import validate_spend
 
     errors, value, spent = validate_spend(amount, year, month, day)

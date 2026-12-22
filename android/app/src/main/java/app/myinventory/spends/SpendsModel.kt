@@ -53,6 +53,17 @@ data class BudgetLimit(
 
 data class SpendBudget(val options: List<BudgetOption>, val rows: List<BudgetLimit>)
 
+data class ReviewAmounts(val current: String, val previous: String, val delta: String)
+
+data class ReviewCategory(
+    val id: Int, val label: String, val amounts: ReviewAmounts, val budgetStatus: String, val hasSpends: Boolean,
+)
+
+data class SpendReview(
+    val previousTitle: String, val days: String?, val total: ReviewAmounts,
+    val within: String, val over: String, val unbudgeted: String, val categories: List<ReviewCategory>,
+)
+
 data class SpendMonth(
     val year: Int,
     val month: Int,
@@ -65,6 +76,8 @@ data class SpendMonth(
     val nextYear: Int,
     val nextMonth: Int,
     val budget: SpendBudget?,
+    val review: SpendReview?,
+    val categoryLabel: String?,
     val todayLabel: String,
     val monthLabel: String,
     val top: List<SpendBar>,
@@ -92,9 +105,9 @@ data class SpendWriteResult(
 
 /** Pure parsing for the native خرج‌ها tab (unit tested). */
 object SpendsModel {
-    fun monthQuery(year: Int, month: Int, page: Int = 1): String {
+    fun monthQuery(year: Int, month: Int, page: Int = 1, category: Int? = null): String {
         val base = "/api/spends?month=$year-${month.toString().padStart(2, '0')}"
-        return if (page > 1) "$base&page=$page" else base
+        return base + (if (page > 1) "&page=$page" else "") + (category?.let { "&category=$it" } ?: "")
     }
 
     fun parseMonth(json: JSONObject): SpendMonth? {
@@ -115,6 +128,8 @@ object SpendsModel {
             nextYear = next.optInt("year"),
             nextMonth = next.optInt("month"),
             budget = json.optJSONObject("budget")?.let(::parseBudget),
+            review = json.optJSONObject("review")?.let(::parseReview),
+            categoryLabel = json.optString("category_label").takeUnless { json.isNull("category_label") || it.isEmpty() },
             todayLabel = json.optString("today_label"),
             monthLabel = json.optString("month_label"),
             top = parseBars(json.optJSONArray("top")),
@@ -204,6 +219,27 @@ object SpendsModel {
 
     fun wantsAddForm(path: String?): Boolean =
         path?.contains("add=1") == true
+
+    private fun parseReview(json: JSONObject): SpendReview? {
+        fun amounts(obj: JSONObject) = ReviewAmounts(obj.optString("current"), obj.optString("previous"), obj.optString("delta"))
+
+        val total = json.optJSONObject("total") ?: return null
+        val rows = json.optJSONArray("categories") ?: JSONArray()
+        return SpendReview(
+            previousTitle = json.optString("previous_title"),
+            days = json.optString("days").takeUnless { json.isNull("days") || it.isEmpty() },
+            total = amounts(total),
+            within = json.optString("within"),
+            over = json.optString("over"),
+            unbudgeted = json.optString("unbudgeted"),
+            categories = (0 until rows.length()).mapNotNull { i ->
+                rows.optJSONObject(i)?.let {
+                    ReviewCategory(it.optInt("id"), it.optString("label"), amounts(it),
+                        it.optString("budget_status"), it.optBoolean("has_spends"))
+                }
+            },
+        )
+    }
 
     private fun parseBudget(json: JSONObject): SpendBudget {
         val options = json.optJSONArray("options") ?: JSONArray()

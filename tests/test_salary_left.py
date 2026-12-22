@@ -272,3 +272,23 @@ def test_year_boundary_paid_this_month_and_next_year_start():
     assert ds.this_month_installments([starts], far) == Decimal("500")
     # Unpaid Esfand loan still counts on the last day of the year.
     assert ds.this_month_installments([D(2, 1405, 12, 29, 400)], esf) == Decimal("400")
+
+
+def test_advance_payment_keeps_current_period_in_salary_formula(client, clock):
+    from tests.test_debts_v2 import _seed
+    from tests.test_holdings import _csrf, _register
+
+    _register(client)
+    _seed([("وام", 2_000_000, 4, 1405, 7, 28)],
+          expenses=[("اجاره", 1_000_000, 5)], salary=10_000_000)
+    debts = client.get("/api/debts").json()["debts"]
+    debt_id = debts[0]["id"]
+    headers = {"X-CSRF-Token": _csrf(client)}
+    for expect in (4, 3):
+        response = client.post(f"/api/debts/{debt_id}/paid", headers=headers, json={"expect": expect})
+        assert response.status_code == 200 and response.json()["ok"]
+
+    assert client.get("/api/debts").json()["summary"]["month_installments_label"] == "۲٬۰۰۰٬۰۰۰"
+    assert client.get("/api/salary").json()["left"] == "۷٬۰۰۰٬۰۰۰"
+    report = with_amounts(client, "/dashboard")
+    assert 'data-month-total>۲٬۰۰۰٬۰۰۰' in report

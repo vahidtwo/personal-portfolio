@@ -9,7 +9,7 @@ from pathlib import Path
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, PlainTextResponse, Response
 from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.sessions import SessionMiddleware
@@ -32,6 +32,7 @@ from app.config import (
     DATA_DIR,
     ENABLE_INTERNAL_SCHEDULER,
     HSTS_MAX_AGE,
+    LANDING_URL,
     HTTPS_ONLY,
     SECRET_KEY,
     SESSION_COOKIE_NAME,
@@ -181,7 +182,10 @@ async def no_store_html(request, call_next):
     survives Back/Forward. Versioned /static assets keep their normal caching. The service worker's
     own offline copy of the dashboard (Cache API) is not affected by this header."""
     response = await call_next(request)
-    if not request.url.path.startswith("/static/") and response.headers.get("content-type", "").startswith("text/html"):
+    path = request.url.path
+    if not path.startswith("/static/") and path not in ("/", "/robots.txt", "/sitemap.xml"):
+        response.headers["X-Robots-Tag"] = "noindex"
+    if not path.startswith("/static/") and response.headers.get("content-type", "").startswith("text/html"):
         if request.method == "GET" and response.status_code == 200 and is_form_page(request.url.path, request.query_params):
             response.headers["Cache-Control"] = FORM_PAGE_CACHE_CONTROL
         else:
@@ -210,6 +214,21 @@ def deployed_commit() -> str:
     except OSError:
         return "unknown"
     return _short_commit(value) if value else "unknown"
+
+
+@app.api_route("/robots.txt", methods=["GET", "HEAD"], include_in_schema=False)
+async def robots():
+    return PlainTextResponse(f"User-agent: *\nAllow: /\nSitemap: {LANDING_URL}sitemap.xml\n")
+
+
+@app.api_route("/sitemap.xml", methods=["GET", "HEAD"], include_in_schema=False)
+async def sitemap():
+    return Response(
+        '<?xml version="1.0" encoding="UTF-8"?>'
+        '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'
+        f'<url><loc>{LANDING_URL}</loc></url></urlset>',
+        media_type="application/xml",
+    )
 
 
 @app.get("/health")

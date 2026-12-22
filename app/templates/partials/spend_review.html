@@ -1,0 +1,40 @@
+{% if daily_review %}
+{% macro review_amount(key, label, value) -%}
+<div><dt>{{ label }}</dt><dd><span class="num" data-mask="portfolio" data-amount>{{ amt("review-" ~ key, value) }}</span> تومان</dd></div>
+{%- endmacro %}
+<section class="sp-budget sp-review" aria-labelledby="sp-review-title">
+  <h2 id="sp-review-title">مرور ماه</h2>
+  <p class="sp-note">مقایسه با {{ daily_review.previous_title }}{% if daily_review.days %} · {{ daily_review.days }} روز اول هر ماه{% endif %}</p>
+  <div class="sp-budget-row sp-review-totals">
+    <dl>
+      {{ review_amount("total-current", "ماه انتخاب‌شده", daily_review.total.current) }}
+      {{ review_amount("total-previous", "ماه قبل", daily_review.total.previous) }}
+      {{ review_amount("total-delta", "تفاوت", daily_review.total.delta) }}
+      {{ review_amount("unbudgeted", "خرج در دسته‌های بدون سقف", daily_review.unbudgeted) }}
+    </dl>
+    <p class="sp-note">{{ daily_review.within }} دسته در بودجه · {{ daily_review.over }} دسته بیش از بودجه</p>
+  </div>
+  {% if daily_review.categories %}
+  <details>
+    <summary>تغییر خرج به تفکیک دسته</summary>
+    <ul class="sp-budget-list">
+      {% for row in daily_review.categories %}
+      <li class="sp-budget-row">
+        {% if row.has_spends %}
+        <a class="sp-review-link" href="{{ month_qs }}&category={{ row.id }}#daily-report-heading">{{ row.label }}</a>
+        {% else %}
+        <strong>{{ row.label }}</strong>
+        {% endif %}
+        <dl>
+          {{ review_amount(row.id ~ "-current", "ماه انتخاب‌شده", row.current) }}
+          {{ review_amount(row.id ~ "-previous", "ماه قبل", row.previous) }}
+          {{ review_amount(row.id ~ "-delta", "تفاوت", row.delta) }}
+        </dl>
+        <p class="sp-note">{{ row.budget_status }}</p>
+      </li>
+      {% endfor %}
+    </ul>
+  </details>
+  {% endif %}
+</section>
+{% endif %}

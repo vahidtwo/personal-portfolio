@@ -5,6 +5,8 @@
 </aside>
 <script src="/static/sms-offer.js?v={{ static_v }}" defer></script>
 {% set qs = "/dashboard?tab=daily&jy=" ~ daily_year ~ "&jm=" ~ daily_month %}
+{% set month_qs = qs %}
+{% if daily_category %}{% set qs = qs ~ "&category=" ~ daily_category.id %}{% endif %}
 {% set e = spend_errors %}
 {% set date_chip = "other" if (e.year or e.month or e.day or [spend_form.year|int, spend_form.month|int, spend_form.day|int] not in [daily_today_parts, daily_yesterday_parts]) else "today" if [spend_form.year|int, spend_form.month|int, spend_form.day|int] == daily_today_parts else "yesterday" %}
 <div class="sp-page" data-sp-page data-sp-month-kind="{{ daily_month_kind }}" data-sp-last-day="{{ daily_last_day_parts | join('-') }}"{% if (e or editing_spend_id or spend_open_add) and not daily_is_future_month %} data-sp-open{% endif %}{% if editing_spend_id %} data-sp-editing="1"{% endif %}>
@@ -35,10 +37,14 @@
   {% endif %}
   <p class="sp-note">جدا از هزینهٔ ماهانه حساب می‌شود و روی مانده و ارزش دارایی‌ها اثری ندارد.</p>
   {% include "partials/spend_budgets.html" %}
+  {% include "partials/spend_review.html" %}
 </section>
 
 <section class="card sp-list" aria-labelledby="daily-report-heading" data-sp-list>
   <h2 id="daily-report-heading">فهرست خرج‌ها</h2>
+  {% if daily_category %}
+  <p data-sp-category-filter>{{ daily_category.name }} · <a class="sp-review-link" href="{{ month_qs }}#daily-report-heading">همهٔ دسته‌ها</a></p>
+  {% endif %}
   {% if daily_groups %}
   <p class="sp-count" data-sp-count>{{ daily_count_label }}</p>
   <div class="sp-days" data-sp-days>
@@ -64,6 +70,8 @@
     {% endfor %}
   </div>
   {% if daily_has_more %}<a class="btn btn-ghost sp-loadmore" href="{{ qs }}&page={{ daily_page + 1 }}" data-sp-more>{{ daily_more_label }}</a>{% endif %}
+  {% elif daily_category %}
+  <p>در این ماه برای این دسته خرجی ثبت نشده است.</p>
   {% elif daily_is_future_month %}
   <div class="sp-empty" data-sp-empty>
     <h3>در {{ daily_month_name }} خرجی ثبت نشده است</h3>

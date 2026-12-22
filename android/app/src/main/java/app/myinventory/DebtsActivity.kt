@@ -452,7 +452,7 @@ class DebtsActivity : AppCompatActivity() {
             }
             Spacer(Modifier.height(8.dp))
             Text(
-                "مانده = حقوق − قسط‌ها − هزینهٔ ماهانه. حقوق فقط با دکمهٔ چشم نشان داده می‌شود.",
+                "مانده = حقوق − (هزینهٔ ماهانه + اقساط این ماه). حقوق فقط با دکمهٔ چشم نشان داده می‌شود.",
                 style = MaterialTheme.typography.bodySmall,
                 color = DaraiitoTheme.extended.textMuted,
             )

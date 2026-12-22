@@ -12,6 +12,7 @@ class NativeSpendsTest {
     @Test fun monthQueryPadsAndPages() {
         assertEquals("/api/spends?month=1405-07", SpendsModel.monthQuery(1405, 7))
         assertEquals("/api/spends?month=1405-07&page=2", SpendsModel.monthQuery(1405, 7, 2))
+        assertEquals("/api/spends?month=1405-07&page=2&category=3", SpendsModel.monthQuery(1405, 7, 2, 3))
     }
 
     @Test fun parsesMonthPayload() {
@@ -26,6 +27,12 @@ class NativeSpendsTest {
               "budget":{"options":[{"scope":"total","label":"کل خرج‌های ماه","archived":false}],
                 "rows":[{"scope":"total","label":"کل خرج‌های ماه","limit_label":"۱٬۰۰۰",
                   "spent_label":"۲٬۰۰۰","balance_label":"۱٬۰۰۰","over":true}]},
+              "review":{"previous_title":"شهریور ۱۴۰۵","days":"۲۸",
+                "total":{"current":"۲٬۰۰۰","previous":"۱٬۰۰۰","delta":"۱٬۰۰۰"},
+                "within":"۰","over":"۱","unbudgeted":"۰",
+                "categories":[{"id":3,"label":"خوراک","current":"۲٬۰۰۰","previous":"۱٬۰۰۰","delta":"۱٬۰۰۰",
+                  "budget_status":"بیش از بودجه","has_spends":true}]},
+              "category_label":"خوراک",
               "rest_count":1,
               "rest":[{"name":"رفت‌وآمد","color":"#5248af","share":6,"share_label":"۶٪","amount_label":"۱۰٬۰۰۰"}],
               "groups":[{"date":"2026-09-28","label":"امروز","total_label":"۱۲۵٬۰۰۰",
@@ -50,11 +57,16 @@ class NativeSpendsTest {
         assertEquals("total", m.budget?.options?.single()?.scope)
         assertEquals("۱٬۰۰۰", m.budget?.rows?.single()?.balanceLabel)
         assertEquals(true, m.budget?.rows?.single()?.over)
+        assertEquals("۲۸", m.review?.days)
+        assertEquals("۱٬۰۰۰", m.review?.total?.delta)
+        assertEquals(3, m.review?.categories?.single()?.id)
+        assertEquals("خوراک", m.categoryLabel)
         assertEquals(1, m.restCount)
         assertEquals("رفت‌وآمد", m.rest.single().name)
-        val olderServer = JSONObject(resp.toString()).apply { remove("rest"); remove("budget") }
+        val olderServer = JSONObject(resp.toString()).apply { remove("rest"); remove("budget"); remove("review"); remove("category_label") }
         assertTrue(SpendsModel.parseMonth(olderServer)!!.rest.isEmpty())
         assertNull(SpendsModel.parseMonth(olderServer)!!.budget)
+        assertNull(SpendsModel.parseMonth(olderServer)!!.review)
         assertEquals("نان · ۱۲۵٬۰۰۰ تومان · امروز", SpendsModel.deleteConfirmLine(m.groups[0].rows[0], "۱۲۵٬۰۰۰"))
         assertTrue(m.isCurrentMonth)
         assertNull(SpendsModel.parseMonth(JSONObject("""{"year":0,"month":1}""")))

@@ -27,6 +27,7 @@ from app.db import get_db
 from app.formatting import tehran_today, format_amount_input, format_jalali_date, format_toman, parse_jalali_parts, persian_digits
 from app.models import DailySpend, SpendCategory, SpendMerchantCategory, User, merchant_name_key, utcnow
 from app.number_input import parse_int_required
+from app.spend_review import monthly_review
 from app.spend_budgets import budget_month, budget_view, write_budget
 from app.spend_validation import CATEGORY_MSG, FIELD_ORDER, FIELD_SHORT, month_length, summary_fa, validate_spend
 from app.security import get_authenticated_user, parse_decimal, redirect_to_login, require_csrf
@@ -379,6 +380,19 @@ def daily_view(
     if editing_spend_id is None and edit_raw.isdigit():
         editing_spend_id = int(edit_raw)
     editing = next((row for row in rows if editing_spend_id and row["id"] == editing_spend_id), None)
+    full_month_total = sum(day_totals.values(), Decimal(0))
+    category = request.query_params.get("category", "")
+    try:
+        selected_category = parent_by_id.get(parse_int_required(category))
+    except ValueError:
+        selected_category = None
+    if selected_category is not None:
+        rows = [row for row in rows if row["parent_id"] == selected_category.id]
+        day_totals = {}
+        for row in spends:
+            child = child_by_id.get(row.category_id)
+            if (child.parent_id if child else row.category_id) == selected_category.id:
+                day_totals[row.spent_on] = day_totals.get(row.spent_on, Decimal(0)) + row.amount_toman
     page_size = 15
     page_count = max(1, (len(rows) + page_size - 1) // page_size)
     page_raw = request.query_params.get("page", "1")
@@ -429,6 +443,10 @@ def daily_view(
         }
     prev_year, prev_month = shift_jalali_month(year, month, -1)
     next_year, next_month = shift_jalali_month(year, month, 1)
+    budget = budget_view(
+        db, user.id, year, month, parents, {child.parent_id for child in children if not child.archived},
+        full_month_total, category_totals,
+    )
     return {
         "daily_rows": visible,
         "daily_page": page,
@@ -444,10 +462,9 @@ def daily_view(
         ],
         "daily_today_label": format_toman(today_total),
         "daily_month_label": format_toman(month_total),
-        "daily_budget": budget_view(
-            db, user.id, year, month, parents, {child.parent_id for child in children if not child.archived},
-            sum(day_totals.values(), Decimal(0)), category_totals,
-        ),
+        "daily_budget": budget,
+        "daily_review": monthly_review(db, user.id, year, month, today_j, spends, parents, children, budget),
+        "daily_category": selected_category,
         "daily_month_title": f"{JALALI_MONTHS[month - 1]} {persian_digits(str(year))}",
         "daily_slices": slices,
         "daily_top": sorted_slices[:4],

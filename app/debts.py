@@ -216,6 +216,26 @@ def _history_by_debt(db: Session, user: User, debts: list[Debt], today: jdatetim
         bucket["has_more"] = bucket["count"] > HISTORY_VISIBLE
     return out
 
+def month_installments(db: Session, debts: list[Debt], today) -> Decimal:
+    """Count recorded current-period payments even when the next due date moved several months ahead."""
+    if not debts:
+        return Decimal(0)
+    paid = {}
+    payments = (
+        db.query(DebtPayment)
+        .filter(
+            DebtPayment.debt_id.in_([debt.id for debt in debts]),
+            DebtPayment.period_jy == today.year,
+            DebtPayment.period_jm == today.month,
+        )
+        .order_by(DebtPayment.id)
+    )
+    for payment in payments:
+        paid[payment.debt_id] = Decimal(payment.amount_toman)
+    unpaid_or_legacy = (debt for debt in debts if debt.id not in paid)
+    return sum(paid.values(), Decimal(0)) + ds.this_month_installments(unpaid_or_legacy, today)
+
+
 
 def debts_page(
     db: Session,
@@ -266,7 +286,7 @@ def debts_page(
         "active_count": sum(1 for r in rows if r["active"]),
         "total_label": format_toman(total),
         "installment_label": format_toman(installment),
-        "month_total_label": format_toman(ds.this_month_installments(debts, today)),
+        "month_total_label": format_toman(month_installments(db, debts, today)),
         "installment_overdue_label": format_toman(installment_overdue) if installment_overdue else None,
         "expense_label": format_toman(expense_total),
         "unpaid_this_month_label": format_toman(unpaid_total),

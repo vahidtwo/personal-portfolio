@@ -100,7 +100,7 @@
       <p class="dv-next" id="dv-next"><span>قسط بعدی: <b>{{ dv.next.title }}</b>، {{ dv.next.date_label }}، <bdi class="num mask-sm" data-mask="portfolio" data-amount>{{ amt("next-instalment", dv.next.amount_label) }}</bdi> تومان</span><span class="d{% if dv.next.days < 0 %} late{% endif %}">{{ dv.next.chip }}</span>{% if dv.next.overdue_label %}<span class="d late" data-overdue-loans>{{ dv.next.overdue_label }}</span>{% endif %}</p>
       {% endif %}
       </div>
-      <p class="dv-formula">مانده = حقوق − قسط‌ها − هزینهٔ ماهانه. حقوق فقط با دکمهٔ چشم نشان داده می‌شود و ذخیره نمی‌شود.</p>
+      <p class="dv-formula">مانده = حقوق − (هزینهٔ ماهانه + اقساط این ماه). حقوق فقط با دکمهٔ چشم نشان داده می‌شود و ذخیره نمی‌شود.</p>
       {% endif %}
     </section>
 

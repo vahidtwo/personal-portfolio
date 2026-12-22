@@ -305,6 +305,7 @@
 
     function refreshSummary() {
       var url = window.location.href;
+      if ($("[data-sp-category-filter]")) return loadInto(url, true);
       return fetch(url, { credentials: "same-origin" })
         .then(function (res) { if (!res.ok) throw new Error("http " + res.status); return res.text(); })
         .then(function (html) {

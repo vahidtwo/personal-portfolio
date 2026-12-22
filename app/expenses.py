@@ -29,8 +29,8 @@ def monthly_view(
     editing_expense_id: int | None = None,
 ) -> dict:
     """Monthly cash report. Salary comes only from the profile account field."""
-    from app.debt_schedule import month_due, salary_left, this_month_installments
-    from app.debts import expense_next, expense_unpaid_total, is_expense_paid
+    from app.debt_schedule import month_due
+    from app.debts import expense_next, expense_unpaid_total, is_expense_paid, month_installments
 
     # «اقساط این ماه»: unpaid instalments due this Jalali month plus overdue ones, each once.
     today = tehran_today()
@@ -63,18 +63,19 @@ def monthly_view(
             }
         )
     unpaid_total = expense_unpaid_total(items, today)
-    outflow = installment + expense_total
+    installments_this_month = month_installments(db, debts, today)
+    outflow = installments_this_month + expense_total
     return {
         "expenses": rows,
         "installment_month_label": format_toman(installment),
-        "month_total_label": format_toman(this_month_installments(debts, today)),
+        "month_total_label": format_toman(installments_this_month),
         "installment_overdue_label": format_toman(installment_overdue) if installment_overdue else None,
         "expense_month_label": format_toman(expense_total),
         "unpaid_this_month_label": format_toman(unpaid_total),
         "all_expenses_paid": bool(rows) and all(r["paid_this_month"] for r in rows),
         "income_month_label": format_toman(income_total),
         "monthly_pay_label": format_toman(outflow),
-        "monthly_left_label": format_toman(salary_left(income_total, debts, expense_total, today)),
+        "monthly_left_label": format_toman(income_total - outflow),
         "expense_form": expense_form or {"title": "", "amount_toman": "", "due_day": ""},
         "editing_expense_id": editing_expense_id,
     }

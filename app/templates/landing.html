@@ -1,26 +1,32 @@
 <!doctype html><html lang="fa" dir="rtl" data-theme="dark"><head><meta charset="utf-8">
-{% set title = "دارایی‌تو | مدیریت دارایی، خرج و بودجهٔ شخصی" %}
-{% set description = "دارایی‌های شخصی مانند طلا، ارز، رمزارز و پول نقد را به تومان پیگیری کنید. خرج‌ها، بودجهٔ ماهانه، بدهی و اقساط را در وب یا اپ اندروید مدیریت کنید." %}
+{% set title = (guide_title ~ " | دارایی‌تو") if guide_title else "دارایی‌تو | مدیریت دارایی شخصی، خرج و مخارج و بودجهٔ ماهانه" %}
+{% set description = guide_description | default("با دارایی‌تو ارزش طلا، ارز، رمزارز و پول نقدتان را به تومان ببینید. بدهی‌ها را کم کنید تا خالص دارایی‌تان را بدانید. خرج‌ها را ثبت کنید و برای هر دسته بودجهٔ ماهانه بگذارید.") %}
+{% set canonical = landing_url ~ guide_path[1:] if guide_path else landing_url %}
 {% set preview = landing_url ~ "static/landing/hero-dark-1120.webp" %}
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{{ title }}</title>
 <meta name="description" content="{{ description }}">
-<link rel="canonical" href="{{ landing_url }}">
+<link rel="canonical" href="{{ canonical }}">
+{% if not guide_path %}
 <meta name="google-site-verification" content="H_ba_QMCDj8yFSJ4zFnLgOzvO2C3_Ji06RpKgD0tr6w">
-<meta property="og:type" content="website">
+{% endif %}
+<meta property="og:type" content="{{ 'article' if guide_path else 'website' }}">
 <meta property="og:locale" content="fa_IR">
 <meta property="og:site_name" content="دارایی‌تو">
 <meta property="og:title" content="{{ title }}">
 <meta property="og:description" content="{{ description }}">
-<meta property="og:url" content="{{ landing_url }}">
+<meta property="og:url" content="{{ canonical }}">
 <meta property="og:image" content="{{ preview }}">
 <meta property="og:image:alt" content="نمای نمونهٔ داشبورد دارایی‌تو در گوشی و کامپیوتر">
 <meta name="twitter:card" content="summary_large_image">
-<script type="application/ld+json">{{ {"@context": "https://schema.org", "@type": "WebSite", "name": "دارایی‌تو", "alternateName": "Daraiito", "url": landing_url, "inLanguage": "fa"} | tojson }}</script>
+{% if not guide_path %}
+<script type="application/ld+json">{{ {"@context": "https://schema.org", "@type": "WebSite", "name": "دارایی‌تو", "alternateName": ["داراییتو", "Daraiito", "Darayito"], "url": landing_url, "inLanguage": "fa"} | tojson }}</script>
+{% endif %}
 <script>(function(){var d=document.documentElement,t=null;try{t=localStorage.getItem("inventory-theme")}catch(e){}
 if(t!=="light"&&t!=="dark")t=window.matchMedia&&matchMedia("(prefers-color-scheme: light)").matches?"light":"dark";d.setAttribute("data-theme",t);
 if(window.AndroidBridge)d.classList.add("in-app")})();</script>
 {% include "partials/hide_handoff.html" %}
+{% block head %}{% endblock %}
 {% set hero_sizes = "(min-width:1160px) 602px, (min-width:900px) 53vw, calc(100vw - 32px)" %}
 {% macro hero_srcset(theme) -%}
   {%- for width in (560, 780, 1120, 1680) -%}
@@ -28,8 +34,10 @@ if(window.AndroidBridge)d.classList.add("in-app")})();</script>
   {%- endfor -%}
 {%- endmacro %}
 <link rel="preload" as="font" href="/static/fonts/vazirmatn-arabic.woff2" type="font/woff2" crossorigin>
+{% if not guide_path %}
 <link rel="preload" as="image" imagesrcset="{{ hero_srcset('dark') }}" imagesizes="{{ hero_sizes }}" media="(prefers-color-scheme: dark)" fetchpriority="high">
 <link rel="preload" as="image" imagesrcset="{{ hero_srcset('light') }}" imagesizes="{{ hero_sizes }}" media="(prefers-color-scheme: light)" fetchpriority="high">
+{% endif %}
 <link rel="icon" href="/static/favicon.ico" sizes="any">
   <link rel="icon" href="/static/icons/favicon-32.png" type="image/png" sizes="32x32">
   <link rel="icon" href="/static/icons/favicon-16.png" type="image/png" sizes="16x16">
@@ -41,6 +49,7 @@ if(window.AndroidBridge)d.classList.add("in-app")})();</script>
  <nav class="top-actions" aria-label="ورود / ثبت‌نام"><a class="top-link" href="/auth">ورود / ثبت‌نام</a></nav>
 </div></header>
 <main id="main">
+{% block content %}
 <section class="hero"><div class="wrap hero-grid">
  <div>
   <p class="eyebrow">برای دارایی‌های شخصی، به تومان</p>
@@ -99,6 +108,12 @@ if(window.AndroidBridge)d.classList.add("in-app")})();</script>
  </div>
 </div></section>
 
+<nav class="wrap cta-row" aria-label="راهنماهای دارایی‌تو">
+ {% for path, name in guides.items() %}
+ <a class="btn btn-ghost" href="{{ path }}">راهنمای {{ name }}</a>
+ {% endfor %}
+</nav>
+
 <section class="block final" id="android" aria-labelledby="c-h"><div class="wrap"><div class="card">
  <h2 id="c-h">ببینید امروز روی هم چقدر دارید</h2>
  <p class="sub">چند دقیقه طول می‌کشد: حساب بسازید، دارایی‌هایتان را وارد کنید، تمام.</p>
@@ -108,10 +123,13 @@ if(window.AndroidBridge)d.classList.add("in-app")})();</script>
  </div>
  {% if apk_version_fa %}<p class="apk-meta dl">نسخهٔ {{ apk_version_fa }}{% if apk_size_fa %}، {{ apk_size_fa }}{% endif %}</p>{% endif %}
 </div></div></section>
+{% endblock %}
 </main>
+{% block footer %}
 <footer><div class="wrap">
  <span>دارایی‌تو — قیمت‌ها از بن‌بست و چنده و در صورت نیاز tgju و نوسان</span>
  <nav aria-label="پانویس"><a href="/auth">ورود</a><a href="#trust">حریم خصوصی</a><a class="dl" href="/static/my-inventory.apk.sha256">کد بررسی فایل نصب</a></nav>
  <p class="open-source" id="open-source">دارایی‌تو متن‌باز است؛ هر کسی می‌تواند کدش را ببیند و clone کند. <a href="https://github.com/vahidtwo/personal-portfolio" target="_blank" rel="noopener noreferrer">کد در گیت‌هاب</a></p>
 </div></footer>
+{% endblock %}
 </body></html>

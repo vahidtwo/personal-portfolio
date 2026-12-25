@@ -1,6 +1,6 @@
 """Landing, register, login, and logout."""
 
-from fastapi import APIRouter, Depends, Form, Request
+from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from sqlalchemy.orm import Session
 
@@ -24,9 +24,32 @@ from app.security import (
     validate_username,
     verify_password,
 )
-from app.web import flash, render
+from app.web import flash, render, templates
 
 router = APIRouter()
+
+GUIDES = {
+    "/guides/personal-assets": "مدیریت دارایی شخصی",
+    "/guides/monthly-expenses": "مدیریت خرج و مخارج",
+}
+
+
+@router.api_route("/guides/{slug}", methods=["GET", "HEAD"], response_class=HTMLResponse)
+async def guide(request: Request, slug: str):
+    path = f"/guides/{slug}"
+    if path not in GUIDES:
+        raise HTTPException(status_code=404)
+    return templates.TemplateResponse(
+        request,
+        "guide.html",
+        {
+            "landing_url": LANDING_URL,
+            "guides": GUIDES,
+            "guide_path": path,
+            "guide_title": GUIDES[path],
+        },
+    )
+
 
 @router.get("/", response_class=HTMLResponse)
 async def home(request: Request, db: Session = Depends(get_db)):
@@ -40,6 +63,7 @@ async def home(request: Request, db: Session = Depends(get_db)):
         "landing.html",
         db,
         landing_url=LANDING_URL,
+        guides=GUIDES,
         apk_version_fa=to_fa_digits(release["versionCode"]) if release else None,
         apk_size_fa=apk_size_label_fa(release["size_bytes"]) if release else None,
     )

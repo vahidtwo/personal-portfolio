@@ -26,7 +26,7 @@ from app.admin_users import router as admin_users_router
 from app.assets_page import router as assets_router
 from app.car_routes import router as car_router
 from app.custom_assets import router as custom_assets_router
-from app.auth_routes import router as auth_router
+from app.auth_routes import GUIDES, router as auth_router
 from app.unified_auth import router as unified_auth_router
 from app.config import (
     DATA_DIR,
@@ -183,7 +183,7 @@ async def no_store_html(request, call_next):
     own offline copy of the dashboard (Cache API) is not affected by this header."""
     response = await call_next(request)
     path = request.url.path
-    if not path.startswith("/static/") and path not in ("/", "/robots.txt", "/sitemap.xml"):
+    if not path.startswith("/static/") and path not in ("/", "/robots.txt", "/sitemap.xml") and path not in GUIDES:
         response.headers["X-Robots-Tag"] = "noindex"
     if not path.startswith("/static/") and response.headers.get("content-type", "").startswith("text/html"):
         if request.method == "GET" and response.status_code == 200 and is_form_page(request.url.path, request.query_params):
@@ -223,10 +223,12 @@ async def robots():
 
 @app.api_route("/sitemap.xml", methods=["GET", "HEAD"], include_in_schema=False)
 async def sitemap():
+    urls = [LANDING_URL, *(LANDING_URL + path.lstrip("/") for path in GUIDES)]
+    entries = "".join(f"<url><loc>{url}</loc></url>" for url in urls)
     return Response(
         '<?xml version="1.0" encoding="UTF-8"?>'
         '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'
-        f'<url><loc>{LANDING_URL}</loc></url></urlset>',
+        f'{entries}</urlset>',
         media_type="application/xml",
     )
 

@@ -1,5 +1,9 @@
 package app.myinventory.ui.privacy
 
+import android.content.Context
+import androidx.compose.ui.platform.LocalContext
+import app.myinventory.HomeActivity
+import app.myinventory.MainActivity
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -25,3 +29,13 @@ fun rememberAmountPrivacy(): AmountPrivacy {
 
 /** What a masked amount shows. Units that reveal magnitude («میلیون», «میلیارد») collapse to «تومان» (MaskRules.netUnit). */
 fun maskedUnit(revealed: Boolean, unit: String) = if (revealed) unit else "تومان"
+
+/** The portfolio switch follows Home across tabs. Salary still requires its own reveal. */
+@Composable
+fun rememberPortfolioMask(): androidx.compose.runtime.MutableState<Boolean> {
+    val prefs = LocalContext.current.getSharedPreferences(MainActivity.PREFS, Context.MODE_PRIVATE)
+    fun read() = prefs.getBoolean(HomeActivity.KEY_MASK, HomeActivity.MASK_DEFAULT)
+    val mask = remember { mutableStateOf(read()) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { mask.value = read() }
+    return mask
+}

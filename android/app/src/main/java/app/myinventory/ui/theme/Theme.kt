@@ -23,7 +23,6 @@ fun DaraiitoTheme(
     val extended = if (darkTheme) DarkExtended else LightExtended
     CompositionLocalProvider(
         LocalLayoutDirection provides LayoutDirection.Rtl,
-        LocalContentColor provides scheme.onBackground,
         LocalExtendedColors provides extended,
         LocalSpacing provides Spacing(),
         LocalAmountTypography provides AmountTypography(),
@@ -32,8 +31,9 @@ fun DaraiitoTheme(
             colorScheme = scheme,
             typography = DaraiitoTypography,
             shapes = DaraiitoShapes,
-            content = content,
-        )
+        ) {
+            CompositionLocalProvider(LocalContentColor provides scheme.onBackground, content = content)
+        }
     }
 }
 

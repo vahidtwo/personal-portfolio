@@ -19,8 +19,8 @@ def test_flag_and_prior_native_flags_stay_true():
     assert 'buildConfigField("boolean", "NATIVE_NOTIFS_MCP", "true")' in g
     assert 'buildConfigField("boolean", "NATIVE_ASSET_DETAIL", "true")' in g
     assert 'buildConfigField("boolean", "NATIVE_SETTINGS", "true")' in g
-    assert '?: "12.9.0"' in g
-    assert "?: 36" in g
+    assert '?: "12.10.0"' in g
+    assert "?: 37" in g
 
 
 def test_webshell_routes_and_admin_gate():

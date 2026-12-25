@@ -1,5 +1,11 @@
 package app.myinventory
 
+import kotlinx.coroutines.Job
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.foundation.layout.BoxWithConstraints
+import app.myinventory.ui.components.SummaryTile
+import app.myinventory.ui.components.TomanAmount
+import app.myinventory.ui.privacy.rememberPortfolioMask
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
@@ -26,7 +32,6 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -156,8 +161,8 @@ class DebtsActivity : AppCompatActivity() {
         var openAddDebt by remember { mutableStateOf(intent.getBooleanExtra(EXTRA_OPEN_ADD_DEBT, false)) }
         var openAddExpense by remember { mutableStateOf(intent.getBooleanExtra(EXTRA_OPEN_ADD_EXPENSE, false)) }
         val scope = rememberCoroutineScope()
-        val masked = getSharedPreferences(MainActivity.PREFS, MODE_PRIVATE)
-            .getBoolean(HomeActivity.KEY_MASK, HomeActivity.MASK_DEFAULT)
+        val mask = rememberPortfolioMask()
+        val masked = mask.value
 
         LaunchedEffect(attempt) {
             load = Load.Loading
@@ -200,10 +205,10 @@ class DebtsActivity : AppCompatActivity() {
 
         Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
             Column(Modifier.fillMaxSize()) {
+                Column(Modifier.statusBarsPadding().padding(horizontal = 16.dp)) { MobileWebHeader(mask) }
                 Column(
-                    Modifier.weight(1f).statusBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+                    Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
                 ) {
-                    MobileWebHeader()
                     Spacer(Modifier.height(12.dp))
                     flash?.let {
                         AlertBox(AlertKind.Success, it)
@@ -346,13 +351,18 @@ class DebtsActivity : AppCompatActivity() {
         onFlash: (String) -> Unit,
     ) {
         val scope = rememberCoroutineScope()
-        var salaryShown by remember { mutableStateOf<SalaryShown?>(null) }
-        var salaryBusy by remember { mutableStateOf(false) }
+        var salaryShown by remember(masked) { mutableStateOf<SalaryShown?>(null) }
+        var salaryBusy by remember(masked) { mutableStateOf(false) }
+        var salaryRequest by remember { mutableStateOf<Job?>(null) }
         val histOpen = remember { mutableStateMapOf<Int, Boolean>() }
         val histData = remember { mutableStateMapOf<Int, List<PaymentItem>?>() }
 
-        LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { salaryShown = null; salaryBusy = false }
-        LifecycleEventEffect(Lifecycle.Event.ON_STOP) { salaryShown = null; salaryBusy = false }
+        LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) {
+            salaryRequest?.cancel()
+            salaryShown = null
+            salaryBusy = false
+        }
+        LaunchedEffect(masked) { salaryRequest?.cancel() }
         DisposableEffect(salaryShown != null) {
             if (Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(salaryShown == null)
             onDispose { if (Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(true) }
@@ -360,7 +370,7 @@ class DebtsActivity : AppCompatActivity() {
 
         fun revealSalary() {
             salaryBusy = true
-            scope.launch {
+            salaryRequest = scope.launch {
                 val r = withContext(Dispatchers.IO) { runCatching { NativeSession.request("GET", "/api/salary") }.getOrNull() }
                 salaryBusy = false
                 if (r?.status == 401) { goToLogin(); return@launch }
@@ -374,10 +384,10 @@ class DebtsActivity : AppCompatActivity() {
 
         fun maskLabel(label: String): String = if (masked) MASK else label
 
+        DebtsHeading()
+        Spacer(Modifier.height(14.dp))
         if (page.empty) {
             AppCard {
-                DebtsHeading()
-                Spacer(Modifier.height(12.dp))
                 Text("از کجا شروع کنم؟", style = MaterialTheme.typography.titleSmall, modifier = Modifier.semantics { heading() })
                 Spacer(Modifier.height(8.dp))
                 Text(
@@ -393,66 +403,44 @@ class DebtsActivity : AppCompatActivity() {
             return
         }
 
-        AppCard {
-            DebtsHeading()
-            Spacer(Modifier.height(12.dp))
-            AppCard(padding = 12.dp) {
-                Text("این ماه", style = MaterialTheme.typography.titleSmall, modifier = Modifier.semantics { heading() })
-                Spacer(Modifier.height(10.dp))
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Box(Modifier.weight(1f)) {
-                        SummaryTile(
-                            "اقساط باقی‌مانده",
-                            maskLabel(page.summary.installmentsLabel),
-                            page.summary.installmentsOverdueLabel?.let { "شامل عقب‌افتاده: ${maskLabel(it)}" },
-                        )
-                    }
-                    Box(Modifier.weight(1f)) {
-                        SummaryTile("هزینهٔ ماهانه", maskLabel(page.summary.expensesLabel), null)
-                    }
+        AppCard(padding = 14.dp) {
+            Text("این ماه", style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
+            Spacer(Modifier.height(10.dp))
+            BoxWithConstraints(Modifier.fillMaxWidth()) {
+                val stacked = maxWidth < 280.dp * LocalDensity.current.fontScale
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp),
+                    maxItemsInEachRow = if (stacked) 1 else 2) {
+                    SummaryTile(
+                        "اقساط باقی‌مانده", maskLabel(page.summary.installmentsLabel), Modifier.weight(1f),
+                        detail = page.summary.installmentsOverdueLabel?.let { "شامل عقب‌افتاده: ${maskLabel(it)}" },
+                    )
+                    SummaryTile("هزینهٔ ماهانه", maskLabel(page.summary.expensesLabel), Modifier.weight(1f))
                 }
+            }
+            Spacer(Modifier.height(10.dp))
+            SummaryTile("جمع بدهی مانده", maskLabel(page.summary.totalLabel))
+            Spacer(Modifier.height(10.dp))
+            LeftSalaryTile(salaryShown, salaryBusy) {
+                if (salaryShown != null) salaryShown = null else revealSalary()
+            }
+            if (page.expenses.isNotEmpty()) {
                 Spacer(Modifier.height(10.dp))
-                SummaryTile("جمع بدهی مانده", maskLabel(page.summary.totalLabel), null)
+                if (page.allExpensesPaid) {
+                    Text("همهٔ هزینه‌های این ماه پرداخت شد ✓", style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.primary)
+                } else {
+                    val unpaid = maskLabel(page.unpaidThisMonthLabel.orEmpty())
+                    Text("پرداخت‌نشدهٔ این ماه: $unpaid تومان", style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+            page.next?.let { next ->
                 Spacer(Modifier.height(10.dp))
-                LeftSalaryTile(
-                    salaryShown,
-                    salaryBusy,
-                    onReveal = {
-                        if (salaryShown != null) salaryShown = null else revealSalary()
-                    },
-                )
-                if (page.expenses.isNotEmpty()) {
-                    Spacer(Modifier.height(10.dp))
-                    if (page.allExpensesPaid) {
-                        Text(
-                            "همهٔ هزینه‌های این ماه پرداخت شد ✓",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.primary,
-                        )
-                    } else {
-                        val unpaid = maskLabel(page.unpaidThisMonthLabel.orEmpty())
-                        Text(
-                            buildString {
-                                append("هنوز پرداخت‌نشده این ماه: ")
-                                append(unpaid)
-                                append(" تومان")
-                            },
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.fillMaxWidth()
-                                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(12.dp))
-                                .padding(12.dp),
-                        )
-                    }
-                }
-                page.next?.let { next ->
-                    Spacer(Modifier.height(10.dp))
-                    NextStripRow(next, masked)
-                }
+                NextStripRow(next, masked)
             }
             Spacer(Modifier.height(8.dp))
             Text(
-                "مانده = حقوق − (هزینهٔ ماهانه + اقساط این ماه). حقوق فقط با دکمهٔ چشم نشان داده می‌شود.",
+                "ماندهٔ حقوق = حقوق − هزینهٔ ماهانه − اقساط این ماه",
                 style = MaterialTheme.typography.bodySmall,
                 color = DaraiitoTheme.extended.textMuted,
             )
@@ -541,95 +529,61 @@ class DebtsActivity : AppCompatActivity() {
     private fun DebtsHeading() {
         Text(
             "بدهی‌ها و هزینهٔ ماهانه",
-            style = MaterialTheme.typography.headlineSmall,
+            style = MaterialTheme.typography.titleLarge,
             color = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.semantics { heading() },
         )
-        Text(
-            "وام‌ها و قسط‌ها، و پرداخت‌های ثابت هر ماه مثل اجاره و قبض.",
-            style = MaterialTheme.typography.bodyMedium,
-            color = DaraiitoTheme.extended.textMuted,
-        )
     }
 
-    @Composable
-    private fun SummaryTile(label: String, amount: String, sub: String?) {
-        AppCard(padding = 12.dp) {
-            Text(label, style = MaterialTheme.typography.bodySmall, color = DaraiitoTheme.extended.textMuted)
-            Spacer(Modifier.height(4.dp))
-            Text(
-                amount,
-                style = DaraiitoTheme.amount.large.copy(fontSize = 18.sp, textDirection = TextDirection.Ltr),
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-            Text("تومان", style = MaterialTheme.typography.bodySmall, color = DaraiitoTheme.extended.textMuted)
-            sub?.let {
-                Spacer(Modifier.height(4.dp))
-                Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
-            }
-        }
-    }
-
+    @OptIn(ExperimentalLayoutApi::class)
     @Composable
     private fun LeftSalaryTile(shown: SalaryShown?, busy: Boolean, onReveal: () -> Unit) {
-        AppCard(padding = 12.dp) {
-            Row(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    "مانده از حقوق",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = DaraiitoTheme.extended.textMuted,
-                    modifier = Modifier.weight(1f),
-                )
-                SecondaryButton(
-                    if (shown != null) "پنهان کردن" else "نمایش",
-                    onReveal,
-                    modifier = Modifier.semantics {
-                        contentDescription = if (shown != null) "پنهان کردن مانده از حقوق" else "نمایش مانده از حقوق"
-                    },
-                    icon = if (shown != null) AppIcons.EyeOff else AppIcons.Eye,
-                    busy = busy,
-                    accent = true,
-                )
-            }
-            Text(
-                shown?.left ?: MASK,
-                style = DaraiitoTheme.amount.large.copy(fontSize = 18.sp, textDirection = TextDirection.Ltr),
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("تومان", style = MaterialTheme.typography.bodySmall, color = DaraiitoTheme.extended.textMuted)
+        val colors = MaterialTheme.colorScheme
+        FlowRow(
+            Modifier.fillMaxWidth().background(colors.surfaceContainer, MaterialTheme.shapes.medium)
+                .border(1.dp, colors.outlineVariant, MaterialTheme.shapes.medium).padding(12.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Column {
+                Text("مانده از حقوق", style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+                TomanAmount(shown?.left ?: MASK, size = 19.sp)
                 shown?.salary?.let { sal ->
-                    Spacer(Modifier.width(6.dp))
-                    Text("· حقوق $sal", style = MaterialTheme.typography.bodySmall, color = DaraiitoTheme.extended.textMuted)
+                    Text("حقوق $sal تومان", style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
                 }
             }
+            SecondaryButton(
+                if (shown != null) "پنهان کردن" else "نمایش",
+                onReveal,
+                modifier = Modifier.align(Alignment.CenterVertically).semantics {
+                    contentDescription = if (shown != null) "پنهان کردن مانده از حقوق" else "نمایش مانده از حقوق"
+                },
+                icon = if (shown != null) AppIcons.EyeOff else AppIcons.Eye,
+                busy = busy,
+            )
         }
     }
 
+    @OptIn(ExperimentalLayoutApi::class)
     @Composable
     private fun NextStripRow(next: NextStrip, masked: Boolean) {
-        val amt = if (masked) MASK else next.amountLabel
-        Row(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
-                .background(MaterialTheme.colorScheme.primaryContainer)
-                .padding(horizontal = 12.dp, vertical = 10.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
+        val colors = MaterialTheme.colorScheme
+        Column(
+            Modifier.fillMaxWidth().background(colors.primaryContainer, MaterialTheme.shapes.medium)
+                .padding(horizontal = 14.dp, vertical = 12.dp),
         ) {
-            Text(
-                "قسط بعدی: ${next.title}، ${next.dateLabel}، $amt تومان",
-                style = MaterialTheme.typography.bodySmall,
-                modifier = Modifier.weight(1f),
-            )
-            Text(
-                next.chip,
-                style = MaterialTheme.typography.labelLarge,
-                color = if (next.days < 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
-            )
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text("قسط بعدی", style = MaterialTheme.typography.titleSmall, color = colors.onSurface)
+                Text(next.chip, style = MaterialTheme.typography.labelLarge,
+                    color = if (next.days < 0) colors.error else colors.onPrimaryContainer)
+            }
+            Spacer(Modifier.height(6.dp))
+            FlowRow(
+                Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Text("${next.title} · ${next.dateLabel}", style = MaterialTheme.typography.bodyMedium, color = colors.onSurface,
+                    modifier = Modifier.align(Alignment.CenterVertically))
+                TomanAmount(if (masked) MASK else next.amountLabel, size = 17.sp)
+            }
         }
         next.overdueLabel?.let {
             Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 4.dp))
@@ -655,7 +609,9 @@ class DebtsActivity : AppCompatActivity() {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Text("وام و قسط", style = MaterialTheme.typography.titleSmall, modifier = Modifier.semantics { heading() })
                 if (!page.emptyDebts) {
-                    TextButton(onClick = onAdd, modifier = Modifier.heightIn(min = 44.dp)) {
+                    TextButton(onClick = onAdd, modifier = Modifier.heightIn(min = 48.dp)) {
+                        Icon(AppIcons.Plus, null, modifier = Modifier.size(20.dp))
+                        Spacer(Modifier.size(6.dp))
                         Text("افزودن", style = MaterialTheme.typography.labelLarge)
                     }
                 }
@@ -734,7 +690,7 @@ class DebtsActivity : AppCompatActivity() {
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text(row.title, style = MaterialTheme.typography.titleSmall)
+                    Text(row.title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
                     Text(
                         if (row.active) "${row.monthsLabel} قسط مانده، تا ${row.endLabel}"
                         else "همهٔ قسط‌ها پرداخت شده",
@@ -791,7 +747,7 @@ class DebtsActivity : AppCompatActivity() {
                     histOpen[row.id] = open
                     if (open && payments == null) onHistLoad(row.id)
                 },
-                modifier = Modifier.heightIn(min = 40.dp),
+                modifier = Modifier.heightIn(min = 48.dp),
             ) {
                 Text(if (expanded) "بستن سابقهٔ پرداخت" else "سابقهٔ پرداخت")
             }
@@ -810,7 +766,7 @@ class DebtsActivity : AppCompatActivity() {
                                 style = MaterialTheme.typography.bodyMedium.copy(textDirection = TextDirection.Ltr),
                             )
                             if (p.canUndo) {
-                                TextButton(onClick = { onUndoPay(row.id, p.id) }, modifier = Modifier.heightIn(min = 36.dp)) {
+                                TextButton(onClick = { onUndoPay(row.id, p.id) }, modifier = Modifier.heightIn(min = 48.dp)) {
                                     Text("بازگرداندن", style = MaterialTheme.typography.labelMedium)
                                 }
                             }
@@ -835,7 +791,9 @@ class DebtsActivity : AppCompatActivity() {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Text("هزینهٔ ماهانه", style = MaterialTheme.typography.titleSmall, modifier = Modifier.semantics { heading() })
                 if (!page.emptyExpenses) {
-                    TextButton(onClick = onAdd, modifier = Modifier.heightIn(min = 44.dp)) {
+                    TextButton(onClick = onAdd, modifier = Modifier.heightIn(min = 48.dp)) {
+                        Icon(AppIcons.Plus, null, modifier = Modifier.size(20.dp))
+                        Spacer(Modifier.size(6.dp))
                         Text("افزودن", style = MaterialTheme.typography.labelLarge)
                     }
                 }
@@ -874,6 +832,7 @@ class DebtsActivity : AppCompatActivity() {
         }
     }
 
+    @OptIn(ExperimentalLayoutApi::class)
     @Composable
     private fun ExpenseItem(
         row: ExpenseRow,
@@ -891,7 +850,7 @@ class DebtsActivity : AppCompatActivity() {
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text(row.title, style = MaterialTheme.typography.titleSmall)
+                    Text(row.title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
                     Text("روز ${row.dayLabel} هر ماه", style = MaterialTheme.typography.bodySmall, color = DaraiitoTheme.extended.textMuted)
                 }
                 Column(horizontalAlignment = Alignment.End) {
@@ -918,7 +877,7 @@ class DebtsActivity : AppCompatActivity() {
                 }
             }
             Spacer(Modifier.height(6.dp))
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (row.paidThisMonth) {
                     Badge("این ماه پرداخت شد ✓", MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.onPrimaryContainer)
                     Text("نوبت بعدی: ${row.nextLabel}", style = MaterialTheme.typography.bodySmall)
@@ -929,7 +888,7 @@ class DebtsActivity : AppCompatActivity() {
                         Badge("پرداخت‌نشده", MaterialTheme.colorScheme.surfaceContainerHighest, MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     Text("نوبت بعدی: ${row.nextLabel}", style = MaterialTheme.typography.bodySmall)
-                    SecondaryButton("پرداخت شد", { onPaid(row) }, Modifier.heightIn(min = 40.dp))
+                    SecondaryButton("پرداخت شد", { onPaid(row) }, Modifier.heightIn(min = 48.dp))
                 }
             }
         }

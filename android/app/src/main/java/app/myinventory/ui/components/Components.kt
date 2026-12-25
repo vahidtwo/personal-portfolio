@@ -1,5 +1,14 @@
 package app.myinventory.ui.components
 
+import app.myinventory.MainActivity
+import app.myinventory.HomeActivity
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalContext
+import android.content.Context
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -69,7 +78,6 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
@@ -82,10 +90,7 @@ import app.myinventory.ui.theme.DaraiitoTheme
 import app.myinventory.ui.theme.Motion
 import app.myinventory.ui.theme.PillShape
 
-/**
- * Money is never truncated: one line, no wrap, shrinking in 1sp steps from [maxSize] to [minSize].
- * Below that it stays at [minSize] and overflows visibly rather than hiding the leading digits.
- */
+/** Shrink to fit before wrapping long amounts on narrow screens. */
 @Composable
 fun AmountText(
     text: String, style: TextStyle, modifier: Modifier = Modifier,
@@ -103,8 +108,35 @@ fun AmountText(
         }
         Text(
             text, style = style.copy(fontSize = size.sp, textDirection = TextDirection.Ltr), color = color,
-            maxLines = 1, softWrap = false, overflow = TextOverflow.Visible,
+            softWrap = true,
         )
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun TomanAmount(amount: String, modifier: Modifier = Modifier, size: TextUnit = 18.sp) {
+    FlowRow(
+        modifier, horizontalArrangement = Arrangement.spacedBy(5.dp),
+    ) {
+        Text(amount, style = DaraiitoTheme.amount.large.copy(fontSize = size, textDirection = TextDirection.Ltr),
+            color = MaterialTheme.colorScheme.onSurface)
+        Text("تومان", style = MaterialTheme.typography.bodySmall, color = DaraiitoTheme.extended.textMuted,
+            modifier = Modifier.align(Alignment.CenterVertically))
+    }
+}
+
+@Composable
+fun SummaryTile(label: String, amount: String, modifier: Modifier = Modifier, detail: String? = null) {
+    val colors = MaterialTheme.colorScheme
+    Column(
+        modifier.fillMaxWidth().background(colors.surfaceContainer, MaterialTheme.shapes.medium)
+            .border(1.dp, colors.outlineVariant, MaterialTheme.shapes.medium).padding(12.dp),
+    ) {
+        Text(label, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+        Spacer(Modifier.height(4.dp))
+        TomanAmount(amount, size = 19.sp)
+        if (detail != null) Text(detail, style = MaterialTheme.typography.bodySmall, color = colors.error)
     }
 }
 
@@ -298,7 +330,7 @@ fun AlertBox(kind: AlertKind, title: String, detail: String? = null, modifier: M
         Icon(icon, contentDescription = null, tint = fg, modifier = Modifier.size(22.dp))
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.titleSmall, color = cs.onErrorContainer)
+            Text(title, style = MaterialTheme.typography.titleSmall, color = cs.onSurface)
             if (!detail.isNullOrEmpty()) Text(detail, style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
         }
     }
@@ -317,13 +349,15 @@ fun SkeletonBlock(modifier: Modifier = Modifier, height: Dp = 16.dp, radius: Dp 
 fun AppCard(modifier: Modifier = Modifier, padding: Dp = DaraiitoTheme.spacing.cardPadding, content: @Composable ColumnScope.() -> Unit) {
     val cs = MaterialTheme.colorScheme
     val light = cs.background.luminance() > .5f
-    Column(
-        modifier.fillMaxWidth()
-            .then(if (light) Modifier.shadow(2.dp, MaterialTheme.shapes.large) else Modifier)
-            .background(cs.surface, MaterialTheme.shapes.large)
-            .border(1.dp, cs.outlineVariant, MaterialTheme.shapes.large).padding(padding),
-        content = content,
-    )
+    CompositionLocalProvider(LocalContentColor provides cs.onSurface) {
+        Column(
+            modifier.fillMaxWidth()
+                .then(if (light) Modifier.shadow(2.dp, MaterialTheme.shapes.large) else Modifier)
+                .background(cs.surface, MaterialTheme.shapes.large)
+                .border(1.dp, cs.outlineVariant, MaterialTheme.shapes.large).padding(padding),
+            content = content,
+        )
+    }
 }
 
 @Composable
@@ -402,17 +436,18 @@ fun ThemeRadioCards(options: List<ThemeOption>, selected: String, onSelect: (Str
                 Icon(o.icon, contentDescription = null, tint = cs.onSurface, modifier = Modifier.size(20.dp))
                 Spacer(Modifier.height(4.dp))
                 Text(o.label, style = MaterialTheme.typography.labelLarge, color = cs.onSurface)
-                if (o.sub != null) Text(o.sub, style = MaterialTheme.typography.bodySmall, color = DaraiitoTheme.extended.textMuted)
+                if (o.sub != null) Text(o.sub, style = MaterialTheme.typography.bodySmall,
+                    color = DaraiitoTheme.extended.textMuted, textAlign = TextAlign.Center)
             }
         }
     }
 }
 
-/** 56dp bar: back arrow at the start (right in RTL) when [onBack] is set, then the title. */
 @Composable
-fun MobileWebHeader() {
+fun MobileWebHeader(mask: MutableState<Boolean>) {
+    val context = LocalContext.current
     Row(
-        Modifier.fillMaxWidth().height(56.dp),
+        Modifier.fillMaxWidth().heightIn(min = 62.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -422,7 +457,21 @@ fun MobileWebHeader() {
             tint = MaterialTheme.colorScheme.primary,
             modifier = Modifier.size(28.dp),
         )
-        Text("دارایی‌تو", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
+        Text("دارایی‌تو", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.weight(1f))
+        TextButton(
+            onClick = {
+                mask.value = !mask.value
+                context.getSharedPreferences(MainActivity.PREFS, Context.MODE_PRIVATE)
+                    .edit().putBoolean(HomeActivity.KEY_MASK, mask.value).apply()
+            },
+            modifier = Modifier.heightIn(min = 48.dp),
+        ) {
+            val ink = MaterialTheme.colorScheme.onSurface
+            Icon(if (mask.value) AppIcons.EyeOff else AppIcons.Eye, null, tint = ink, modifier = Modifier.size(20.dp))
+            Spacer(Modifier.width(6.dp))
+            Text(if (mask.value) "نمایش" else "پنهان کردن", style = MaterialTheme.typography.labelLarge, color = ink)
+        }
     }
     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 }
@@ -454,19 +503,19 @@ val NAV_ITEMS = listOf(
     NavItem("settings", "تنظیمات", "تنظیمات", AppIcons.Settings),
 )
 
-/** The web bottom bar: 56dp, 58×32 pill behind the active icon, 12sp labels; plus the navigation-bar inset. */
+/** Keep the active pill and label together above the system navigation inset. */
 @Composable
 fun BottomNav(active: String, onSelect: (String) -> Unit) {
     val ext = DaraiitoTheme.extended
     val cs = MaterialTheme.colorScheme
     Column(Modifier.fillMaxWidth().background(ext.navBar)) {
         HorizontalDivider(color = cs.outlineVariant)
-        Row(Modifier.fillMaxWidth().navigationBarsPadding().height(DaraiitoTheme.spacing.navBarHeight)
+        Row(Modifier.fillMaxWidth().navigationBarsPadding().heightIn(min = DaraiitoTheme.spacing.navBarHeight)
             .semantics { contentDescription = "بخش‌های اصلی" }) {
             for (item in NAV_ITEMS) {
                 val on = item.key == active
                 Column(
-                    Modifier.weight(1f).height(56.dp)
+                    Modifier.weight(1f).heightIn(min = DaraiitoTheme.spacing.navBarHeight)
                         .clickable(role = Role.Tab) { onSelect(item.key) }
                         .semantics(mergeDescendants = true) {
                             contentDescription = item.full
@@ -485,7 +534,7 @@ fun BottomNav(active: String, onSelect: (String) -> Unit) {
                     Spacer(Modifier.height(3.dp))
                     Text(item.label, style = MaterialTheme.typography.labelSmall.copy(
                         fontWeight = if (on) androidx.compose.ui.text.font.FontWeight.Bold else androidx.compose.ui.text.font.FontWeight.Medium),
-                        color = if (on) cs.onSurface else ext.navFg, maxLines = 1)
+                        color = if (on) cs.onSurface else ext.navFg, textAlign = TextAlign.Center)
                 }
             }
         }

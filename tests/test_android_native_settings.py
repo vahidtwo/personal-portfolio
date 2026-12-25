@@ -68,7 +68,7 @@ def test_settings_uses_pwa_section_order_and_inline_actions():
     src = _read(KT / "SettingsActivity.kt")
     main = src[src.index("private fun MainPage("):src.index("private fun SkeletonList()")]
     sections = (
-        "MobileWebHeader()", 'Text("ظاهر"', "AccountCard(d,", '"حقوق ماهانه"', '"رمز عبور"',
+        "MobileWebHeader(mask)", 'Text("ظاهر"', "AccountCard(d,", '"حقوق ماهانه"', '"رمز عبور"',
         "NotificationsCard(d,", '"اپ و اتصال‌ها"', '"پیشرفته: توکن MCP"', '"خروج از حساب"',
     )
     offsets = [main.index(section) for section in sections]

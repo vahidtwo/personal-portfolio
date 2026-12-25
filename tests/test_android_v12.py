@@ -1,5 +1,6 @@
 """Android 12.0.0 (13), Phase 4: native login and home, static checks on the app source."""
 import json
+import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -12,11 +13,11 @@ def _read(p: Path) -> str:
     return p.read_text(encoding="utf-8")
 
 
-def test_version_36_with_approved_notes():
+def test_version_37_with_approved_notes():
     g = _read(APP / "build.gradle.kts")
-    assert "?.toInt() ?: 36" in g and '?: "12.9.0"' in g
+    assert "?.toInt() ?: 37" in g and '?: "12.10.0"' in g
     rel = json.loads(_read(ROOT / "app" / "android_release.json"))
-    assert rel["versionCode"] == 36 and rel["versionName"] == "12.9.0"
+    assert rel["versionCode"] == 37 and rel["versionName"] == "12.10.0"
     assert rel["cert_sha256"] == "e775e8db9a2d1ff1e15d5572c2f5bf043c68c23b4a0721f1796278fa413a63ec"
     assert rel["notes_approved"] is True and rel["notes"]
 
@@ -149,7 +150,8 @@ def test_native_home_reloads_on_return_and_discards_out_of_order_results():
     pause = home.split("override fun onPause()", 1)[1].split("fun canShowUpdateSheet()", 1)[0]
     fetch = home.split("private fun fetchHome()", 1)[1].split("private fun refreshPrices(", 1)[0]
     assert "refreshHomeOnResume = screen == Screen.HOME" in pause
-    assert "if (refreshHomeOnResume && screen == Screen.HOME) fetchHome()" in resume
+    assert "if (refreshHomeOnResume && screen == Screen.HOME) {" in resume
+    assert resume.index("renderHome(") < resume.index("fetchHome()")
     assert "val requestId = ++homeRequestId" in fetch
     assert fetch.index("requestId != homeRequestId") < fetch.index("cache.write(")
 
@@ -163,9 +165,40 @@ def test_native_home_privacy_and_refresh_live_in_the_summary_card():
     assert 'if (m) "••••••" else r.optString("quantity_label")' in home
 
 
-def test_native_assets_and_debts_share_the_mobile_web_header():
-    for screen in ("AssetsActivity.kt", "DebtsActivity.kt"):
-        assert "MobileWebHeader()" in _read(KT / screen)
+def test_native_tabs_share_the_header_and_portfolio_mask():
+    for screen in ("AssetsActivity.kt", "DebtsActivity.kt", "SpendsActivity.kt", "SettingsActivity.kt"):
+        assert "rememberPortfolioMask()" in _read(KT / screen)
+        assert "MobileWebHeader(mask)" in _read(KT / screen)
     components = _read(KT / "ui" / "components" / "Components.kt")
     assert "painterResource(R.drawable.daraiito_web_mark)" in components
     assert (SRC / "res" / "drawable" / "daraiito_web_mark.xml").is_file()
+
+
+def test_native_card_contrast_in_both_themes():
+    palette = _read(KT / "ui" / "theme" / "Color.kt")
+    colors = dict(re.findall(r"val (\w+) = Color\(0xFF([0-9A-Fa-f]{6})\)", palette))
+
+    def luminance(name):
+        rgb = [int(x) / 255 for x in bytes.fromhex(colors[name])]
+        linear = [x / 12.92 if x <= 0.04045 else ((x + 0.055) / 1.055) ** 2.4 for x in rgb]
+        return sum(x * w for x, w in zip(linear, (0.2126, 0.7152, 0.0722)))
+
+    for theme in ("Light", "Dark"):
+        for bg in ("Surface", "SurfaceContainer", "PrimaryContainer"):
+            for fg in ("OnSurface", "OnSurfaceVariant", "TextMuted", "Primary", "Error"):
+                a, b = sorted((luminance(theme + bg), luminance(theme + fg)))
+                assert (b + 0.05) / (a + 0.05) >= 4.5, (theme, fg, bg)
+    components = _read(KT / "ui" / "components" / "Components.kt")
+    assert "LocalContentColor provides cs.onSurface" in components
+    assert "LocalContentColor provides scheme.onBackground" in _read(KT / "ui" / "theme" / "Theme.kt")
+
+
+def test_masked_spending_and_salary_do_not_reveal_values_indirectly():
+    spending = _read(KT / "SpendsActivity.kt")
+    bars = spending.split("private fun CategoryBars", 1)[1].split("private fun SpendItem", 1)[0]
+    assert "if (!masked) Box(" in bars
+    assert "bar.share.coerceIn" in bars
+    debts = _read(KT / "DebtsActivity.kt")
+    assert "remember(masked) { mutableStateOf<SalaryShown?>(null) }" in debts
+    assert "salaryRequest?.cancel()" in debts
+    assert "shown?.left ?: MASK" in debts

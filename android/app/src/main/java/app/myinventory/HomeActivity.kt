@@ -115,10 +115,10 @@ class HomeActivity : AppCompatActivity() {
             isAppearanceLightStatusBars = !dark
             isAppearanceLightNavigationBars = !dark
         }
-        c = if (dark) Palette(0xFF050608.toInt(), 0xFF11141C.toInt(), 0xFF1B2030.toInt(), 0xFFF4F6FB.toInt(),
-            0xFFA3ABBD.toInt(), 0xFF3EE0B8.toInt(), 0xFF04120E.toInt(), 0xFFFF8A7A.toInt(), 0xFFF5B942.toInt(), true)
-        else Palette(0xFFEEF1F8.toInt(), 0xFFFFFFFF.toInt(), 0xFFE6EAF3.toInt(), 0xFF0B1220.toInt(),
-            0xFF4F5869.toInt(), 0xFF08735A.toInt(), 0xFFFFFFFF.toInt(), 0xFFB42318.toInt(), 0xFF8A4A05.toInt(), false)
+        c = if (dark) Palette(0xFF050608.toInt(), 0xFF11131A.toInt(), 0xFF191B22.toInt(), 0xFFF4F6FB.toInt(),
+            0xFFA7AEC0.toInt(), 0xFF3EE0B8.toInt(), 0xFF04120E.toInt(), 0xFFFF8A7A.toInt(), 0xFFF5B942.toInt(), true)
+        else Palette(0xFFEEF1F8.toInt(), 0xFFFFFFFF.toInt(), 0xFFF5F6F9.toInt(), 0xFF0F1219.toInt(),
+            0xFF4B5468.toInt(), 0xFF08735A.toInt(), 0xFFFFFFFF.toInt(), 0xFFB42318.toInt(), 0xFF8A4A05.toInt(), false)
         regular = runCatching { resources.getFont(R.font.vazirmatn) }.getOrNull()
         bold = runCatching { resources.getFont(R.font.vazirmatn_bold) }.getOrNull()
         medium = runCatching { resources.getFont(R.font.vazirmatn_medium) }.getOrNull()
@@ -169,7 +169,10 @@ class HomeActivity : AppCompatActivity() {
         else if (NativeSession.signedIn()) {
             SmsReceiver.flushQueued(this)
             PushRegistrar.registerFcmToken(this)
-            if (refreshHomeOnResume && screen == Screen.HOME) fetchHome()
+            if (refreshHomeOnResume && screen == Screen.HOME) {
+                lastHome?.let { renderHome(it, lastSavedAt, fromCache = !homeLoadedOnline) }
+                fetchHome()
+            }
             updateNotifier.onHomeVisible()
         }
         refreshHomeOnResume = false
@@ -216,7 +219,9 @@ class HomeActivity : AppCompatActivity() {
         LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(top) }
 
     private fun card(): LinearLayout = LinearLayout(this).apply {
-        orientation = LinearLayout.VERTICAL; background = bg(c.surface); setPadding(dp(16), dp(14), dp(16), dp(14))
+        orientation = LinearLayout.VERTICAL
+        background = bg(c.surface, 20, if (c.dark) 0xFF282B33.toInt() else 0xFFE4E6ED.toInt())
+        setPadding(dp(16), dp(16), dp(16), dp(16))
     }
 
     private fun primary(label: String): Button = Button(this).apply {
@@ -579,13 +584,13 @@ class HomeActivity : AppCompatActivity() {
     private fun masked(): Boolean = getSharedPreferences(MainActivity.PREFS, MODE_PRIVATE).getBoolean(KEY_MASK, MASK_DEFAULT)
 
     private fun topBar(): LinearLayout {
-        val bar = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; minimumHeight = dp(56) }
+        val bar = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; minimumHeight = dp(62) }
         bar.addView(ImageView(this).apply {
             setImageResource(R.drawable.daraiito_web_mark)
             setColorFilter(if (c.dark) 0xFF3EE0B8.toInt() else 0xFF08735A.toInt())
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         }, LinearLayout.LayoutParams(dp(28), dp(28)))
-        bar.addView(text("دارایی‌تو", 17f, c.text, true).apply { setPadding(dp(8), 0, dp(8), 0) })
+        bar.addView(text("دارایی‌تو", 16f, c.text, true).apply { setPadding(dp(8), 0, dp(8), 0) })
         return bar
     }
 
@@ -609,7 +614,8 @@ class HomeActivity : AppCompatActivity() {
     private fun value(label: String, size: Float, isBold: Boolean = true): TextView {
         val m = masked()
         return text(if (m) "••••••" else label, size, c.text, isBold).apply {
-            textDirection = View.TEXT_DIRECTION_RTL
+            textDirection = View.TEXT_DIRECTION_LTR
+            textAlignment = View.TEXT_ALIGNMENT_VIEW_START
             contentDescription = if (m) "پنهان" else label
         }
     }
@@ -659,28 +665,30 @@ class HomeActivity : AppCompatActivity() {
         hero.addView(heroHeader)
         val net = d.optJSONObject("net")?.optJSONObject("big")
         val netRow = LinearLayout(this).apply { gravity = Gravity.BOTTOM }
-        netRow.addView(value(net?.optString("label").orEmpty(), 30f).apply {
+        netRow.addView(value(net?.optString("label").orEmpty(), 32f).apply {
             if (!m) contentDescription = d.optJSONObject("net")?.optString("label").orEmpty() + " تومان"
-        })
+            setAutoSizeTextTypeUniformWithConfiguration(16, 32, 1, TypedValue.COMPLEX_UNIT_SP)
+            maxLines = 1
+        }, LinearLayout.LayoutParams(0, -2, 1f))
         netRow.addView(text(" " + MaskRules.netUnit(m, net?.optString("unit")), 14f, c.muted))
         hero.addView(netRow, lp(8))
         val chips = LinearLayout(this)
-        val changes = d.optJSONArray("changes") ?: JSONArray()
+        val changes = if (m) JSONArray() else d.optJSONArray("changes") ?: JSONArray()
         for (i in 0 until changes.length()) {
             val w = changes.getJSONObject(i)
             chips.addView(text(w.optString("period"), 12f, c.muted).apply { setPadding(0, 0, dp(4), 0) })
             chips.addView(chipView(w), LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(10) })
         }
-        hero.addView(chips, lp(10))
+        if (changes.length() > 0) hero.addView(chips, lp(10))
         val stats = LinearLayout(this)
         fun stat(title: String, label: String, extra: View? = null) {
             val col = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
-                background = bg(c.surface, 12, if (c.dark) 0xFF24262C.toInt() else 0xFFECEDEE.toInt())
+                background = bg(c.surface2, 14, if (c.dark) 0xFF282B33.toInt() else 0xFFE4E6ED.toInt())
                 setPadding(dp(8), dp(8), dp(8), dp(8))
             }
             col.addView(text(title, 12f, c.muted))
-            col.addView(value(label, 14f))
+            col.addView(value(label, 15f))
             extra?.let { col.addView(it, LinearLayout.LayoutParams(-1, dp(20))) }
             stats.addView(col, LinearLayout.LayoutParams(0, -1, 1f).apply {
                 if (stats.childCount > 0) marginStart = dp(6)
@@ -729,7 +737,7 @@ class HomeActivity : AppCompatActivity() {
             val t = card()
             t.isClickable = true; t.isFocusable = true; t.setOnClickListener { openWeb(path) }
             t.addView(text(title, 13f, c.muted, true))
-            t.addView(value(main, 15f), lp(4))
+            t.addView(value(main, 16f), lp(4))
             if (sub.isNotEmpty()) t.addView(text(sub, 12f, c.muted), lp(2))
             extra?.let { t.addView(it, LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(6) }) }
             tiles.addView(t, LinearLayout.LayoutParams(0, -1, 1f).apply { marginStart = dp(4); marginEnd = dp(4) })
@@ -762,8 +770,10 @@ class HomeActivity : AppCompatActivity() {
             val assetKey = r.optString("key")
             row.addView(ImageView(this).apply {
                 setImageResource(assetIcon(assetKey))
+                background = bg(if (assetKey == "btc") Color.WHITE else c.surface2, 12)
+                setPadding(dp(5), dp(5), dp(5), dp(5))
                 importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-            }, LinearLayout.LayoutParams(dp(34), dp(34)).apply { marginEnd = dp(8) })
+            }, LinearLayout.LayoutParams(dp(38), dp(38)).apply { marginEnd = dp(8) })
             val left = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
             left.addView(text(r.optString("name_fa"), 15f, c.text, true))
             val quantity = if (m) "••••••" else r.optString("quantity_label")
@@ -776,12 +786,16 @@ class HomeActivity : AppCompatActivity() {
                     LinearLayout.LayoutParams(dp(44), dp(24)).apply { marginEnd = dp(8) })
             }
             val right = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.END }
-            right.addView(value(r.optString("value_label"), 14f))
-            val meta = LinearLayout(this)
-            if (!m) meta.addView(text("${r.optString("share_label")}٪ سهم", 12f, c.muted))
-            meta.addView(if (r.optBoolean("has_price")) chipView(r.optJSONObject("chip")) else text("بدون قیمت بازار", 12f, c.muted))
-            right.addView(meta)
-            row.addView(right)
+            right.addView(value(r.optString("value_label"), 16f))
+            if (!m) {
+                val meta = LinearLayout(this)
+                meta.addView(text("${r.optString("share_label")}٪ سهم", 12f, c.muted))
+                val change = if (r.optBoolean("has_price")) chipView(r.optJSONObject("chip"))
+                    else text("بدون قیمت بازار", 12f, c.muted)
+                meta.addView(change)
+                right.addView(meta)
+            }
+            row.addView(right, LinearLayout.LayoutParams(0, -2, 1f))
             if (BuildConfig.NATIVE_ASSET_DETAIL &&
                 AssetDetailChartModel.isChartableKey(assetKey, r.optBoolean("has_price"))
             ) {
@@ -855,10 +869,10 @@ class HomeActivity : AppCompatActivity() {
             val active = item.key == "home"
             val col = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL; gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
-                // Same stack as the web: pill + gap + a 14.4sp line box, centred in the 56dp item.
+                // Center the icon and label above the system navigation inset.
                 setPadding(0, ((dp(WebNav.HEIGHT_DP) - dp(WebNav.PILL_H_DP) - dp(WebNav.GAP_DP) - labelLinePx()) / 2), 0, 0)
                 clipChildren = false
-                minimumHeight = dp(44); isClickable = true; isFocusable = true
+                minimumHeight = dp(48); isClickable = true; isFocusable = true
                 contentDescription = item.full; isSelected = active
                 if (active) ViewCompat.setStateDescription(this, "صفحهٔ فعلی")
                 setOnClickListener { if (active) scroll.smoothScrollTo(0, 0) else openTab(item) }

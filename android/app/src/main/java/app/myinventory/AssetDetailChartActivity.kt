@@ -1,5 +1,6 @@
 package app.myinventory
 
+import androidx.compose.foundation.layout.heightIn
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.compose.BackHandler
@@ -53,12 +54,10 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import app.myinventory.assets.AssetDetailChartModel
 import app.myinventory.assets.AssetDetailChartModel.AssetSeries
 import app.myinventory.assets.AssetDetailChartModel.Bar
@@ -222,6 +221,7 @@ class AssetDetailChartActivity : AppCompatActivity() {
             Row(verticalAlignment = Alignment.Bottom) {
                 Text(
                     AssetDetailChartModel.formatPrice(asset.price),
+                    color = MaterialTheme.colorScheme.onSurface,
                     style = MaterialTheme.typography.headlineMedium.copy(textDirection = TextDirection.Ltr),
                 )
                 Text(
@@ -289,6 +289,7 @@ class AssetDetailChartActivity : AppCompatActivity() {
         Text(
             label,
             modifier = Modifier
+                .heightIn(min = 48.dp)
                 .clip(shape)
                 .background(bg)
                 .border(if (selected) 2.dp else 1.dp, border, shape)
@@ -320,7 +321,7 @@ class AssetDetailChartActivity : AppCompatActivity() {
         val grid = MaterialTheme.colorScheme.outlineVariant
         val plotBg = if (dark) Color(0x0FFFFFFF) else Color(0x080F1219)
         val measurer = rememberTextMeasurer()
-        val labelStyle = TextStyle(color = flat, fontSize = 11.sp)
+        val labelStyle = MaterialTheme.typography.labelSmall.copy(color = flat)
 
         Box(
             Modifier

@@ -1,5 +1,8 @@
 package app.myinventory
 
+import app.myinventory.ui.components.SummaryTile
+import app.myinventory.ui.components.TomanAmount
+import app.myinventory.ui.privacy.rememberPortfolioMask
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.compose.BackHandler
@@ -148,7 +151,8 @@ class SpendsActivity : AppCompatActivity() {
         var flash by remember { mutableStateOf<String?>(null) }
         var openAdd by rememberSaveable { mutableStateOf(intent.getBooleanExtra(EXTRA_OPEN_ADD, false)) }
         val scope = rememberCoroutineScope()
-        val masked = getSharedPreferences(MainActivity.PREFS, MODE_PRIVATE).getBoolean(HomeActivity.KEY_MASK, HomeActivity.MASK_DEFAULT)
+        val mask = rememberPortfolioMask()
+        val masked = mask.value
 
         LaunchedEffect(attempt, year, month, page, reviewCategory) {
             load = Load.Loading
@@ -193,7 +197,7 @@ class SpendsActivity : AppCompatActivity() {
 
         Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
             Column(Modifier.fillMaxSize()) {
-                Column(Modifier.statusBarsPadding().padding(horizontal = 16.dp)) { MobileWebHeader() }
+                Column(Modifier.statusBarsPadding().padding(horizontal = 16.dp)) { MobileWebHeader(mask) }
                 Column(
                     Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
                 ) {
@@ -335,13 +339,10 @@ class SpendsActivity : AppCompatActivity() {
         onEdit: (SpendRow) -> Unit,
         onDelete: (SpendRow) -> Unit,
     ) {
+        Text("خرج‌ها", style = MaterialTheme.typography.titleLarge,
+            color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.semantics { heading() })
+        Spacer(Modifier.height(14.dp))
         AppCard {
-            Text(
-                "خرج‌ها",
-                style = MaterialTheme.typography.headlineSmall,
-                color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.semantics { heading() },
-            )
             Row(
                 Modifier.fillMaxWidth().padding(vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -573,7 +574,7 @@ class SpendsActivity : AppCompatActivity() {
             )
             Text(
                 if (masked) "$MASK تومان" else "$amount تومان",
-                style = MaterialTheme.typography.bodySmall, color = colors.onSurface,
+                style = MaterialTheme.typography.bodyMedium, color = colors.onSurface,
             )
         }
     }
@@ -700,7 +701,7 @@ class SpendsActivity : AppCompatActivity() {
             }
             Spacer(Modifier.height(6.dp))
             Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(999.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh)) {
-                Box(
+                if (!masked) Box(
                     Modifier.fillMaxWidth((bar.share.coerceIn(2, 100)) / 100f)
                         .height(6.dp)
                         .clip(RoundedCornerShape(999.dp))
@@ -712,25 +713,11 @@ class SpendsActivity : AppCompatActivity() {
     }
 
     @Composable
-    private fun SummaryTile(label: String, amount: String) {
-        AppCard(padding = 12.dp) {
-            Text(label, style = MaterialTheme.typography.bodySmall, color = DaraiitoTheme.extended.textMuted)
-            Spacer(Modifier.height(4.dp))
-            Text(
-                amount,
-                style = DaraiitoTheme.amount.large.copy(fontSize = 18.sp, textDirection = TextDirection.Ltr),
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-            Text("تومان", style = MaterialTheme.typography.bodySmall, color = DaraiitoTheme.extended.textMuted)
-        }
-    }
-
-    @Composable
     private fun SpendItem(row: SpendRow, masked: Boolean, onEdit: () -> Unit, onDelete: () -> Unit) {
         val color = Color(SpendsModel.parseColor(row.color))
         var menuOpen by remember { mutableStateOf(false) }
         BoxWithConstraints(Modifier.fillMaxWidth()) {
-            val stacked = maxWidth < 365.dp * LocalDensity.current.fontScale
+            val stacked = maxWidth < 315.dp * LocalDensity.current.fontScale
             Row(
                 Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(vertical = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -756,7 +743,9 @@ class SpendsActivity : AppCompatActivity() {
                     Text(sub, style = MaterialTheme.typography.bodySmall, color = DaraiitoTheme.extended.textMuted)
                     if (stacked) SpendAmount(row, masked, Alignment.Start)
                 }
-                if (!stacked) SpendAmount(row, masked, Alignment.End)
+                if (!stacked) Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
+                    SpendAmount(row, masked, Alignment.End)
+                }
                 Box {
                     IconButton(
                         onClick = { menuOpen = true },
@@ -784,12 +773,7 @@ class SpendsActivity : AppCompatActivity() {
     @Composable
     private fun SpendAmount(row: SpendRow, masked: Boolean, alignment: Alignment.Horizontal) {
         Column(horizontalAlignment = alignment) {
-            Text(
-                if (masked) MASK else row.amountLabel,
-                style = DaraiitoTheme.amount.large.copy(fontSize = 16.sp, textDirection = TextDirection.Ltr),
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-            Text("تومان", style = MaterialTheme.typography.bodySmall, color = DaraiitoTheme.extended.textMuted)
+            TomanAmount(if (masked) MASK else row.amountLabel, size = 16.sp)
         }
     }
 
@@ -964,9 +948,9 @@ class SpendsActivity : AppCompatActivity() {
         Text(
             label,
             style = MaterialTheme.typography.labelLarge,
-            color = if (selected) tone else cs.onSurface,
+            color = cs.onSurface,
             modifier = Modifier
-                .heightIn(min = 44.dp)
+                .heightIn(min = 48.dp)
                 .clip(RoundedCornerShape(999.dp))
                 .background(bg)
                 .border(1.dp, border, RoundedCornerShape(999.dp))

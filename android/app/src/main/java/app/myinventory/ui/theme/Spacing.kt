@@ -16,7 +16,7 @@ data class Spacing(
     val xxl: Dp = 24.dp,
     val xxxl: Dp = 32.dp,
     val gutter: Dp = 16.dp,        // screen side padding (web width: calc(100% - 32px))
-    val cardPadding: Dp = 18.dp,   // public.css .card padding
+    val cardPadding: Dp = 16.dp,   // public.css .card padding
     val authCardPadding: Dp = 20.dp, // .auth .card 24/20
     val touchMin: Dp = 48.dp,      // every tappable thing
     val fieldHeight: Dp = 52.dp,   // .inp
@@ -24,7 +24,7 @@ data class Spacing(
     val buttonHeight: Dp = 48.dp,
     val buttonHeightLarge: Dp = 52.dp, // login «ادامه»
     val topBarHeight: Dp = 56.dp,
-    val navBarHeight: Dp = 56.dp,  // + navigationBars inset
+    val navBarHeight: Dp = 64.dp,  // + navigationBars inset
 )
 val LocalSpacing = staticCompositionLocalOf { Spacing() }
 

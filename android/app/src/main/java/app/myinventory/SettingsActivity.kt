@@ -1,5 +1,7 @@
 package app.myinventory
 
+import androidx.compose.material3.HorizontalDivider
+import app.myinventory.ui.privacy.rememberPortfolioMask
 import android.Manifest
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -178,6 +180,7 @@ class SettingsActivity : AppCompatActivity() {
         onAccountSaved: (JSONObject) -> Unit,
         onNotificationsChanged: (Boolean, Int, Int) -> Unit,
     ) {
+        val mask = rememberPortfolioMask()
         var confirmLogout by remember { mutableStateOf(false) }
         var loggingOut by remember { mutableStateOf(false) }
         var theme by remember { mutableStateOf(AppTheme.current(this)) }
@@ -186,20 +189,15 @@ class SettingsActivity : AppCompatActivity() {
         val scope = rememberCoroutineScope()
 
         Column(Modifier.fillMaxSize().imePadding()) {
-            Column(Modifier.statusBarsPadding().padding(horizontal = 16.dp)) { MobileWebHeader() }
+            Column(Modifier.statusBarsPadding().padding(horizontal = 16.dp)) { MobileWebHeader(mask) }
             Column(
                 Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
             ) {
                 Text(
                     "تنظیمات",
-                    style = MaterialTheme.typography.headlineSmall,
+                    style = MaterialTheme.typography.titleLarge,
                     color = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.padding(top = 12.dp).semantics { heading() },
-                )
-                Text(
-                    "ظاهر، حساب و امنیت. هر بخش جدا ذخیره می‌شود.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = DaraiitoTheme.extended.textMuted,
                 )
                 Spacer(Modifier.height(16.dp))
                 when (load) {
@@ -235,9 +233,7 @@ class SettingsActivity : AppCompatActivity() {
                         AppCard(padding = 0.dp) {
                             SettingsListItem(AppIcons.Assets, "حقوق ماهانه", "همیشه پنهان؛ برای «مانده»",
                                 trailing = MASK) { onOpen(Page.SALARY) }
-                        }
-                        Spacer(Modifier.height(12.dp))
-                        AppCard(padding = 0.dp) {
+                            HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
                             SettingsListItem(AppIcons.Lock, "رمز عبور") { onOpen(Page.PASSWORD) }
                         }
                         Spacer(Modifier.height(12.dp))
@@ -272,6 +268,7 @@ class SettingsActivity : AppCompatActivity() {
                             )
                             SettingsListItem(AppIcons.Phone, "نسخهٔ اپ", SettingsModel.versionLabel(BuildConfig.VERSION_NAME, ::faDigits),
                                 showChevron = false)
+                            HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
                             SettingsListItem(
                                 AppIcons.Server, "پیشرفته: توکن MCP", "اتصال فقط‌خواندنی دستیار به حسابتان",
                                 trailing = SettingsModel.mcpTrailing(d.hasMcpToken),

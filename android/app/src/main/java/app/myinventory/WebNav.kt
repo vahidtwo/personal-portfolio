@@ -24,7 +24,7 @@ object WebNav {
     )
 
     /** Web tokens: --main-nav-h 56px, pill 58×32, icon 22px, label 12px, gap 3px. */
-    const val HEIGHT_DP = 56
+    const val HEIGHT_DP = 64
     const val PILL_W_DP = 58
     const val PILL_H_DP = 32
     const val ICON_DP = 22
@@ -45,7 +45,7 @@ object WebNav {
         activeIcon = 0xFF3EE0B8.toInt(), activeBg = 0x243EE0B8, activeRing = 0x403EE0B8,
     ) else Colors(
         bg = 0xF0FFFFFF.toInt(), border = 0x14141828, fg = 0xFF5E6678.toInt(), activeFg = 0xFF0F1219.toInt(),
-        activeIcon = 0xFF0D9F7A.toInt(), activeBg = 0x1F0D9F7A, activeRing = 0x400D9F7A,
+        activeIcon = 0xFF08735A.toInt(), activeBg = 0x1F0D9F7A, activeRing = 0x400D9F7A,
     )
 
     /** Icon outlines (stroked) and dots (filled), from nav_icons.html; rect/circle written as path data. */

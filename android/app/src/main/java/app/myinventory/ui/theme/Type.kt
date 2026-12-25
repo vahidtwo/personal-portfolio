@@ -34,6 +34,7 @@ private fun s(size: Int, line: Int, w: FontWeight) = Base.copy(fontSize = size.s
 
 val DaraiitoTypography = Typography(
     displaySmall = s(32, 40, FontWeight.Bold),     // net worth (web clamp(30px, 8.5vw, 46px) ≈ 33 at 390)
+    headlineMedium = s(26, 38, FontWeight.Bold),
     headlineSmall = s(24, 36, FontWeight.Bold),    // login h1 (web 24/800; Vazirmatn web files stop at 700)
     titleLarge = s(22, 32, FontWeight.Bold),       // page title (.page-head h1)
     titleMedium = s(18, 28, FontWeight.SemiBold),  // card + sheet title (.card-head h2, .sp-sheet h2)
